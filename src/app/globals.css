@@ -1,57 +1,164 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   Tokens Taleway — spécification : docs/DESIGN.md
+   Couleurs « Atelier », formes « Encre & Papier », header « Sauge ».
+   ========================================================================== */
+
 :root {
-  --background: #0D111B;
-  --surface: #171D2B;
-  --surface-card: #222B3D;
-  --surface-input: #101B2D;
+  /* Fonds & surfaces */
+  --background: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-2: #F1F3F6;
+  --input: #FFFFFF;
+  --hover: #EEF0F4;
 
-  --primary: #B6F34A;
-  --primary-hover: #D0FF63;
+  /* Texte */
+  --foreground: #0F1729;
+  --muted: #5E6778;
 
-  --secondary-pink: #E83E98;
-  --secondary-purple: #8B5CF6;
-  --secondary-cyan: #39BDF8;
+  /* Bordures */
+  --border: #E4E7EC;
+  --border-strong: #D0D5DD;
 
-  --foreground: #F5F7FA;
-  --muted: #A5AEC0;
-  --border: #263B57;
+  /* Marque */
+  --primary: #4F46E5;
+  --primary-hover: #4338CA;
+  --on-primary: #FFFFFF;
+  --primary-text: #4338CA;
+  --primary-soft: color-mix(in oklab, var(--primary) 14%, transparent);
+  --accent: #0EA5E9;
+  --on-accent: #FFFFFF;
+  --focus: #6366F1;
+  --ring: color-mix(in oklab, var(--focus) 28%, transparent);
 
-  --success: #36D399;
-  --warning: #FBBF24;
-  --danger: #FB5575;
+  /* États */
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+  --info: #0284C7;
+
+  /* Studio (graphe) */
+  --canvas: #F7F8FA;
+  --canvas-pattern: #CDD3DC;
+  --edge: #98A2B3;
+  --node-start: #16A34A;
+  --node-page: #4F46E5;
+  --node-end: #E11D48;
 }
 
+/* Couleurs & polices (référencent des variables runtime → inline) */
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-
   --color-surface: var(--surface);
-  --color-card: var(--surface-card);
-  --color-input: var(--surface-input);
+  --color-surface-2: var(--surface-2);
+  --color-input: var(--input);
+  --color-hover: var(--hover);
+
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
 
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
-  --color-disabled: var(--muted);
-
-  --color-secondary-pink: var(--secondary-pink);
-  --color-secondary-purple: var(--secondary-purple);
-  --color-secondary-cyan: var(--secondary-cyan);
-
-  --color-border: var(--border);
+  --color-on-primary: var(--on-primary);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-focus: var(--focus);
+  --color-ring: var(--ring);
 
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-info: var(--info);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--canvas);
+  --color-canvas-pattern: var(--canvas-pattern);
+  --color-edge: var(--edge);
+  --color-node-start: var(--node-start);
+  --color-node-page: var(--node-page);
+  --color-node-end: var(--node-end);
+
+  /* Inter (interface + titres), Source Serif 4 (texte des romans), JetBrains Mono (variables, ids) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: light) {}
+/* Formes, ombres, tailles (valeurs statiques) */
+@theme {
+  /* sm : badges, tags, cases | md : boutons, champs, menus, blocs | lg : cartes, modales, panneaux */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-node: 10px;
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .06);
+  --shadow-md: 0 4px 14px rgba(16, 24, 40, .08);
+  --shadow-lg: 0 18px 44px -10px rgba(16, 24, 40, .22);
+
+  /* Hauteur des contrôles (boutons, champs) : h-control, h-control-sm, h-control-lg */
+  --spacing-control: 2.5rem;
+  --spacing-control-sm: 2rem;
+  --spacing-control-lg: 3rem;
+
+  /* Texte d'interface 15 px ; texte de lecture 18,5 px */
+  --text-ui: 0.9375rem;
+  --text-ui--line-height: 1.5;
+  --text-reading: 1.15625rem;
+  --text-reading--line-height: 1.75;
+
+  --tracking-heading: -0.02em;
+}
+
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-ui);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+    line-height: 1.15;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 32%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Studio — mapping des variables xyflow (v13) sur les tokens */
+.react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-background-pattern-color: var(--canvas-pattern);
+  --xy-edge-stroke: var(--edge);
+  --xy-edge-stroke-selected: var(--primary-text);
+  --xy-edge-stroke-width: 1.75;
+  --xy-connectionline-stroke: var(--primary-text);
+  --xy-handle-background-color: var(--surface);
+  --xy-handle-border-color: var(--edge);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: color-mix(in oklab, var(--background) 65%, transparent);
+  --xy-minimap-node-background-color: var(--border-strong);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--hover);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-color-hover: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow-md);
+  --xy-node-border-radius: var(--radius-node);
 }

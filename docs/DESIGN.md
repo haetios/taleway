@@ -1,59 +1,158 @@
 # Taleway — Guide de design (Front-end)
 
-Style : épuré, couleurs claires.
-Ce document est la source de vérité partagée entre les maquettes Penpot et le code.
-Les décisions y sont consignées au fur et à mesure — rien n'est gravé, on itère.
+Style : clair, net, ergonomique — moderne sans excès.
+Ce document est la source de vérité du design. Les tokens sont implémentés dans `src/app/globals.css`, les polices dans `src/app/layout.tsx`.
+Référence visuelle vivante : **`/lab/taleway`** (header, accueil, studio interactif, lecteur, pages standard, composants, tokens).
+
+Décidé le 2026-11-26 à partir du lab de styles, en combinant :
+
+| Élément | Source |
+| --- | --- |
+| Couleurs | « Atelier » |
+| Polices | « Atelier » |
+| Éditeur de graphe (studio) | « Atelier » |
+| Style et formes des composants | « Encre & Papier » |
+| Header | « Sauge » (flottant) |
 
 ---
 
 ## 1. Brief
 
-- **Ambiance** :
-- **Signature visuelle** :
-- **Tonalité** :
-- **Références mentales** :
+- **Ambiance** : outil clair et précis (studio), lecture confortable (romans).
+- **Signature visuelle** : indigo sur gris très clair, header flottant arrondi, serif réservée au texte des romans.
+- **Tonalité** : sobre, efficace, accueillante. Pas d'effets gratuits (pas de dégradés d'interface, pas de texture).
+- **Références mentales** : Linear / Notion pour le studio, édition papier pour la lecture.
 
-## 2. Palette de couleurs (proposition v1)
+## 2. Palette de couleurs
 
-| Rôle              | Nom | Hex | Usage |
-| ----------------- | --- | --- | ----- |
-| Fond principal    |     | `#` |       |
-| Fond alternatif   |     | `#` |       |
-| Texte             |     | `#` |       |
-| Texte secondaire  |     | `#` |       |
-| Accent principal  |     | `#` |       |
-| Accent secondaire |     | `#` |       |
-| Bordures          |     | `#` |       |
+Thème clair uniquement pour l'instant (voir §8). Classes Tailwind : `bg-<token>`, `text-<token>`, `border-<token>`.
 
-À valider dans Penpot : contraste, rendu à l'écran, déclinaisons hover/disabled.
+| Rôle | Token | Hex | Usage |
+| --- | --- | --- | --- |
+| Fond principal | `background` | `#F7F8FA` | Fond des pages |
+| Surface | `surface` | `#FFFFFF` | Cartes, header, panneaux, modales |
+| Surface alternative | `surface-2` | `#F1F3F6` | Pieds de carte, rail du studio, contrôles segmentés |
+| Champ | `input` | `#FFFFFF` | Fond des inputs/selects |
+| Survol | `hover` | `#EEF0F4` | Survol des boutons fantômes, items de menu |
+| Texte | `foreground` | `#0F1729` | Texte principal |
+| Texte secondaire | `muted` | `#5E6778` | Légendes, métadonnées, placeholders |
+| Bordure | `border` | `#E4E7EC` | Séparateurs, cartes |
+| Bordure forte | `border-strong` | `#D0D5DD` | Champs, boutons secondaires, nœuds |
+| Primaire | `primary` / `primary-hover` | `#4F46E5` / `#4338CA` | Action principale, sélection |
+| Texte sur primaire | `on-primary` | `#FFFFFF` | |
+| Primaire (texte) | `primary-text` | `#4338CA` | Liens, onglet actif, élément sélectionné |
+| Primaire doux | `primary-soft` | primaire à 14 % | Fond de nav active, chips actives, boutons « doux » |
+| Accent | `accent` / `on-accent` | `#0EA5E9` / `#FFFFFF` | Avatars, variables, effets (éclair) |
+| Focus | `focus` / `ring` | `#6366F1` / focus à 28 % | Bordure + halo 3 px des champs |
+| Succès | `success` | `#16A34A` | Publié, nœud début |
+| Alerte | `warning` | `#D97706` | Brouillon, conditions (cadenas), pages sans issue |
+| Danger | `danger` | `#DC2626` | Suppression, erreurs |
+| Info | `info` | `#0284C7` | Astuces |
+| Canvas | `canvas` / `canvas-pattern` | `#F7F8FA` / `#CDD3DC` | Fond et points du graphe |
+| Arêtes | `edge` | `#98A2B3` | Liens entre nœuds |
+| Nœud début / page / fin | `node-start` / `node-page` / `node-end` | `#16A34A` / `#4F46E5` / `#E11D48` | Couleur par type de nœud |
 
-## 3. Typographie (proposition v1)
+Teintes dérivées (badges, alertes) : `color-mix(in oklab, <ton> X%, transparent)`. Badge : fond 14 %, texte = ton mélangé à 78 % avec `foreground`. Alerte : fond 9 % sur `surface`, bordure 38 %.
 
-| Usage | Police candidate |
-| ----- | ---------------- |
-|       |                  |
+## 3. Typographie
 
-À trancher dans Penpot : une seule serif (titres + corps) ou deux niveaux.
+| Usage | Police | Détails |
+| --- | --- | --- |
+| Interface + titres | **Inter** (`font-sans`) | Titres en 600, interlettrage `-0.02em`, interligne 1.15 |
+| Texte des romans | **Source Serif 4** (`font-serif`) | `text-reading` : 18,5 px, interligne 1.75, colonne max. 660 px |
+| Variables, ids, raccourcis | **JetBrains Mono** (`font-mono`) | 11–13 px |
 
-## 4. Textures & détails
+Échelle : H1 `clamp(2rem, 4vw, 3.1rem)` · H2 28 px · H3 19 px · **texte d'interface 15 px** (`text-ui`, défaut du `body`) · petit 13 px · légende 12 px · sur-titre 11,5 px en capitales, interlettrage `.09em`, couleur `muted`.
 
-- Grain papier subtil (noise) sur les fonds.
-- ...
+## 4. Formes, ombres & détails
 
-## 5. Composants à maquetter (checklist Penpot)
+- **Arrondis** (formes « Encre & Papier ») : `rounded-sm` 4 px (badges, tags, cases à cocher) · `rounded-md` 6 px (boutons, champs, menus, blocs) · `rounded-lg` 10 px (cartes, modales, panneaux, header) · `rounded-node` 10 px (nœuds du graphe) · `rounded-full` (avatars, interrupteurs, barres de progression).
+- **Bordures** : 1 px partout. `border` pour les conteneurs, `border-strong` pour les contrôles.
+- **Ombres** (teinte neutre) : `shadow-sm` cartes au repos · `shadow-md` header flottant, toolbars, survol de carte · `shadow-lg` modales, menus, toasts.
+- **Hauteur des contrôles** : `h-control` 40 px · `h-control-sm` 32 px · `h-control-lg` 48 px.
+- **Focus** : bordure `focus` + halo `0 0 0 3px var(--ring)` ; `outline` 2 px pour les éléments focusables au clavier.
+- **Boutons** : graisse 600, pas d'ombre, `translateY(1px)` à l'appui.
+- **Icônes** : Lucide (Iconify), trait 2, 16 px dans l'interface, 12–14 px dans les métadonnées.
+- **Transitions** : 150 ms sur couleurs/bordures/ombres.
+- **Textures** : aucune (le grain papier est écarté).
 
-- [ ] Page connexion/inscription
-- [ ] Champ email / champ OTP (6 cases) / champ username
-- [ ] Boutons
+## 5. Composants
+
+### Header (style « Sauge »)
+Sticky, détaché du bord (marge 12 px / 16 px), fond `surface` à 82 % + `backdrop-blur` 12 px, bordure, `rounded-lg`, `shadow-md`, hauteur 60 px, largeur max. 1240 px.
+Gauche : logo + nav (Explorer, Bibliothèque, Studio) — liens 34 px, `rounded-md`, actif = `primary-soft` + `primary-text`.
+Droite : recherche (`Titre, @auteur, #tag…` + `Ctrl K`), notifications, « Se connecter » (secondaire), « Créer une histoire » (primaire).
+
+### Boutons
+Variantes : **primaire**, **secondaire** (fond `surface`, bordure `border-strong`), **doux** (`primary-soft`), **fantôme**, **danger**, **danger fantôme**. Tailles sm / md / lg ; bouton icône carré ; groupe de boutons accolés. Désactivé : opacité 45 %. Chargement : icône qui tourne + libellé.
+
+### Champs
+- Label 13 px 600, aide 12 px `muted`, erreur 12 px `danger` (+ bordure `danger`).
+- Input avec icône à gauche, suffixe (ex. `Ctrl K`, bouton effacer), préfixe accolé (`@`).
+- Select natif stylé (chevron à droite) ; menu déroulant custom avec filtre, coche sur l'élément sélectionné, séparateur, action « Créer… ».
+- Textarea avec compteur dans le label (`86 / 280`).
+- **OTP** : 6 cases de 46×52 px, police mono 20 px, séparateur après la 3ᵉ case.
+- Case à cocher et radio 18 px, interrupteur 36×20 px, contrôle segmenté, slider (`accent-color` primaire).
+- Chips de filtre (`rounded-sm`, active = `primary-soft` + bordure primaire), badges (ton à 14 %).
+
+### Feedback & navigation
+Alertes (succès / alerte / danger / info), toast (`shadow-lg`, 360 px), tooltip (fond `foreground`, texte `background`, raccourci en `kbd`), barre de progression 6 px, skeleton animé, onglets (soulignement 2 px `primary-text` + compteur), fil d'Ariane, pagination, modale de confirmation (icône danger, actions à droite).
+
+### Carte d'histoire
+Carte `surface` `rounded-lg` padding 10 px, couverture 3:4 `rounded-md` (titre en surimpression), badges (genre, Nouveau, Premium), titre 16 px 600, auteur `@pseudo` en lien, méta (lectures, likes, nombre de fins, durée). Survol : `shadow-md` + `-2px`. Grille de 4 colonnes.
+
+### Page standard (profil & paramètres)
+Fil d'Ariane, sous-navigation à gauche (220 px, élément actif en `surface-2`), cartes de formulaire avec en-tête (titre + description), corps, pied `surface-2` (Annuler / Enregistrer). Zone de danger séparée : bordure `danger` à 45 %.
+
+### Connexion / inscription
+Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, séparateur « ou par e-mail », champ e-mail + « Recevoir mon code ». Étape 2 : « Changer d'e-mail », OTP 6 cases, délai d'expiration, renvoi du code avec compte à rebours.
+
+### Studio (éditeur de graphe « Atelier », xyflow v13)
+- **Barre supérieure** (52 px) : retour « Mes histoires », titre + état de sauvegarde (« Enregistré il y a 12 s · Brouillon »), annuler / rétablir, « Tester » (secondaire), « Publier » (primaire).
+- **Canvas** : fond `canvas` avec points (espacement 20, taille 1,5), graphe **de gauche à droite**, arêtes **orthogonales** (smoothstep, rayon 12), flèche fermée.
+- **Nœuds** (carte 224 px, début/fin 190 px) : en-tête teinté de la couleur du type (10 %) avec type + numéro, titre 14 px 600, extrait sur 2 lignes, pied (nombre de blocs, de choix ou type de fin). Sélection : bordure `primary-text` + halo 3 px. Poignées 10 px à gauche (entrée) et à droite (sortie) ; pas d'entrée sur « début », pas de sortie sur « fin ».
+- **Choix (arêtes)** : libellé en pastille HTML cliquable au milieu de l'arête. Choix conditionnel = trait en pointillés (6 5) + cadenas `warning` ; choix avec effet = éclair `accent`.
+- **Barre d'outils** verticale en haut à gauche avec info-bulles et raccourcis : Sélection `V`, Déplacer `H` | Page `P`, Fin `F`, Note `N` | Rechercher `Ctrl K`.
+- Zoom en bas à gauche, minimap en bas à droite (170×110, nœuds colorés par type), badge de stats en haut à droite (pages, choix, alertes « page sans issue »).
+- **Panneau latéral droit** (400 px) avec **rail d'icônes** (48 px, info-bulles, indicateur actif de 3 px) : Page, Choix, Variables, Déclencheurs | Sons, Apparence | Réduire le panneau, Réglages de l'histoire.
+  - *Page* : type + numéro, titre éditable, blocs de contenu réordonnables (paragraphe avec variables `{nom}` surlignées, image avec texte alternatif, son avec interrupteur « Boucle »), boutons d'ajout (Texte / Image / Son), liste des choix sortants (cible, badges condition/effet). Pied : Supprimer (danger fantôme), Tester d'ici.
+  - *Choix* : texte du choix, cible, conditions d'affichage (groupe « Toutes ces conditions » ; groupes séparés par « OU »), effets quand le lecteur choisit (`=`, `+=`, `-=`).
+  - *Variables* : nom (mono), type (nombre / booléen / texte), valeur initiale, visible par le lecteur, erreur de doublon.
+  - *Déclencheurs* : cartes « QUAND … ALORS … » avec interrupteur d'activation.
+- Mapping des variables CSS xyflow → tokens : `.react-flow` dans `globals.css`.
+
+### Lecteur
+- Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page, interrupteur « Debug » ; barre de progression de 3 px.
+- Colonne de 660 px, chapitre en sur-titre, titre H2, texte `font-serif` `text-reading`, lettrine en option.
+- **Choix** : boutons pleine largeur, touche numérique (1–9) à gauche, flèche au survol ; choix verrouillé = bordure en pointillés, opacité 55 %, condition affichée (« nécessite 2 huile »).
+- **Mode debug** (panneau de 320 px, sticky) : variables éditables, « Aller à la page », historique du parcours, Recommencer / Éditer.
+
+### Footer
+Fond `surface`, 4 colonnes (logo + accroche + réseaux · Lire · Créer · Taleway/légal), ligne de bas de page (© + langue).
+
+## 6. Composants à implémenter
+
+- [ ] Aligner `Button`, `Input`, `Divider` existants sur cette spec (variantes, tailles, `h-control`, `rounded-md`, `text-on-primary`)
+- [ ] Select, Textarea, OTP, Checkbox/Radio/Switch, Chips, Badges
+- [ ] Alert, Toast, Tooltip, Modal, Tabs, Breadcrumbs, Pagination
+- [ ] Header flottant + Footer
 - [ ] Carte d'histoire
-- [ ] Header/nav
-- [ ] Page d'accueil — hero (CTA) + grille de romans
-- [ ] Studio xyflow
+- [ ] Studio : nœud, arête « choix », barre d'outils, panneau + rail
+- [ ] Lecteur + panneau debug
 
-## 6. Pages prioritaires (ordre du TODO)
+## 7. Pages prioritaires (ordre du TODO)
 
 1. Connexion/inscription
 2. Accueil — CTA + romans
 3. Profil & paramètres
 4. Studio (xyflow + panneau)
 5. Lecteur de romans + mode debug
+
+## 8. À trancher
+
+- **Mode sombre** : non défini (studio et/ou lecture de nuit).
+- **Logo** : la plume du lab est provisoire.
+- **Tutoiement / vouvoiement** : la page de connexion actuelle tutoie, le lab vouvoie.
+- **Couvertures par défaut** : couleurs/dégradés par genre quand l'auteur n'a pas fourni d'image.
+- **Zoom initial du graphe** : en gauche → droite, le cadrage initial est assez dézoomé (~0,7) ; à régler dans le vrai studio.
+- **Thèmes de lecture par histoire** (roadmap « personnalisation ») : quels tokens l'auteur pourra surcharger.
