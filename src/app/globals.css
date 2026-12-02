@@ -106,13 +106,22 @@
   --spacing-control-sm: 2rem;
   --spacing-control-lg: 3rem;
 
-  /* Texte d'interface 15 px ; texte de lecture 18,5 px */
+  /* Texte d'interface 15 px ; petit 13 px ; texte de lecture 18,5 px (14 px = text-sm, 12 px = text-xs) */
   --text-ui: 0.9375rem;
   --text-ui--line-height: 1.5;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.45;
   --text-reading: 1.15625rem;
   --text-reading--line-height: 1.75;
 
   --tracking-heading: -0.02em;
+
+  /* Skeleton : reflet qui balaie le bloc (animate-shimmer) */
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes shimmer {
+    to { background-position: -200% 0; }
+  }
 }
 
 @layer base {

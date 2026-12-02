@@ -25,6 +25,8 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 - **Drizzle v1.0-rc** (≠ 0.x !) : pas d'export `drizzle` racine — driver explicite (`drizzle-orm/postgres-js`). `timestamp()` modes : `'date'` (défaut, JS Date) | `'string'` — `timestamp_ms` n'existe plus. Colonnes snake_case explicites (`uuid('profile_id')`) ou `snakeCase.table()`. `extraConfig` de `pgTable` = **tableau**, pas objet : `(t) => [uniqueIndex().on(...)]`. Select : `db.select({ col: table.col })` — JAMAIS une string/variable brute à la place de l'objet colonne (erreur 500 silencieuse).
 - Auth passwordless : **OTP par email** (code 6 chiffres), pas de mot de passe, pas de magic link. `signInWithOtp({ email, options: { shouldCreateUser: true } })` → `verifyOtp({ email, token, type: "email" })`. `profiles.id` = `auth.users.id` (l'id vient de la session, pas de `defaultRandom`).
 - Validation : règles dans `src/validations/rules/` (atomiques, réutilisées), schemas composites dans `src/validations/schemas/`. Mono-champ → cast étroit inline + règle atomique (`(body as { x?: string }).x`) ; multi-champs → schema composite dans `schemas/`.
+- **Composants UI** : `src/components/ui/` (exports nommés, vitrine `/lab/ui`). Classes via `cn()` (`src/lib/cn.ts`), teintes sémantiques via `toneStyle(tone)` + `var(--tone)`. Icônes : `<Icon name>` typé (SVG embarqués, pas d'`@iconify/react` → pas d'appel réseau) ; nouvelle icône = `scripts/gen-icons.ts` + `pnpm icons:gen`. Contrôles de formulaire dans `<Field label hint error>` (id/aria reliés par contexte). `'use client'` uniquement si hook/contexte (Field, Input, OtpInput, Modal, Toast) ; `useToast()` dispo partout (`ToastProvider` dans le layout racine).
+- **Appels API côté front** : `api(path, { method, body })` (`src/lib/api-client.ts`) — ne lève jamais, renvoie `{ ok, status, data, detail, retryAfter }`. Messages utilisateur en français choisis selon `status` (le `detail` de l'API est en anglais, pour le debug) ; validation client = mêmes règles zod (`src/validations/rules/`). Navigation vers une route handler qui redirige (OAuth) = `window.location.assign(new URL(...))`, pas le routeur client.
 - **`graphRule` = `z.json()` volontairement permissif** : le format du graphe sera défini par **xyflow (ReactFlow)** dans les pages "studio" — pas avant. Ne pas durcir la validation tant que le studio n'est pas créé.
 
 ## Erreurs rencontrées & fixes (ne pas reproduire)
@@ -52,6 +54,10 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 21. **Env Supabase SANS `NEXT_PUBLIC_`** : les clients sont tous server-only (`cookies()`, admin) → variables `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SECRET_KEY` (renommées le 2026-10-26, `.env` + `.env.example` + ci.yml). Repréfixer en `NEXT_PUBLIC_` UNIQUEMENT si un `createBrowserClient` apparaît (valeur alors inlinée dans le bundle navigateur — jamais pour la `SECRET_KEY`).
 22. **OAuth server-side (discord/google) = PKCE via cookies du client SSR** : `@supabase/ssr` force `flowType: "pkce"` avec storage = cookies. `signInWithOAuth({ skipBrowserRedirect: true })` → le verifier est posé par `cookies().set` (joint automatiquement à la `NextResponse.redirect` sortante) ; au retour, `exchangeCodeForSession(code)` relit le verifier du cookie. GoTrue ne valide PAS les clés au départ (307 + `code_challenge` même sans clés) — seulement à l'échange : le relay d'erreur 4xx n'est donc pas couvrable par tests CI, le contrat testé = 307 + cookies verifier. Callback en erreur → redirection `/auth?error=...` (le navigateur ne lit pas un problem+json sur une 307).
 
+23. **Tailwind : deux utilitaires concurrents dans un même `className` (pas de tailwind-merge)** → l'ordre de la feuille générée gagne, pas l'ordre des classes (`border-transparent` écrasait `border-border-strong`, `w-full` écrasait `w-11.5`). Fix : jamais deux classes du même rôle dans un composant — chaque variante/taille fournit la sienne (`controlClasses(invalid, null)` quand l'appelant fixe les dimensions).
+
+24. **Effet de montage qui consomme l'URL (`?error=` + `history.replaceState`) rejoué par StrictMode (dev)** → 2ᵉ passage sans le paramètre, l'état est écrasé (alerte OAuth disparue). Fix : lire la valeur une seule fois dans un `useRef`, l'effet devient idempotent.
+
 ## Entretien de ce fichier (rôle de l'agent)
 
 - **Mise à jour immédiate** : dès qu'une erreur nouvelle est rencontrée et résolue (cause racine + fix en une ligne), l'agent l'ajoute à "Erreurs rencontrées & fixes" — pas le développeur.
@@ -68,6 +74,7 @@ pnpm db:reset     # recrée tout (supabase stop/start) + drizzle-kit push (sché
 pnpm db:gen       # drizzle-kit generate → copier migration.sql dans supabase/migrations/
 pnpm test         # vitest run (intégration : tests/integration/)
 pnpm test:watch
+pnpm icons:gen    # régénère src/components/ui/icons.generated.ts depuis scripts/gen-icons.ts
 ```
 
 ## Tests d'intégration (patterns)

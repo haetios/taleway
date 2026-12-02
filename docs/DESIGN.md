@@ -62,7 +62,7 @@ Teintes dérivées (badges, alertes) : `color-mix(in oklab, <ton> X%, transparen
 | Texte des romans | **Source Serif 4** (`font-serif`) | `text-reading` : 18,5 px, interligne 1.75, colonne max. 660 px |
 | Variables, ids, raccourcis | **JetBrains Mono** (`font-mono`) | 11–13 px |
 
-Échelle : H1 `clamp(2rem, 4vw, 3.1rem)` · H2 28 px · H3 19 px · **texte d'interface 15 px** (`text-ui`, défaut du `body`) · petit 13 px · légende 12 px · sur-titre 11,5 px en capitales, interlettrage `.09em`, couleur `muted`.
+Échelle : H1 `clamp(2rem, 4vw, 3.1rem)` · H2 28 px · H3 19 px · **texte d'interface 15 px** (`text-ui`, défaut du `body`) · contrôles 14 px (`text-sm`) · petit 13 px (`text-small`) · légende 12 px (`text-xs`) · sur-titre 11,5 px en capitales, interlettrage `.09em`, couleur `muted`.
 
 ## 4. Formes, ombres & détails
 
@@ -72,7 +72,7 @@ Teintes dérivées (badges, alertes) : `color-mix(in oklab, <ton> X%, transparen
 - **Hauteur des contrôles** : `h-control` 40 px · `h-control-sm` 32 px · `h-control-lg` 48 px.
 - **Focus** : bordure `focus` + halo `0 0 0 3px var(--ring)` ; `outline` 2 px pour les éléments focusables au clavier.
 - **Boutons** : graisse 600, pas d'ombre, `translateY(1px)` à l'appui.
-- **Icônes** : Lucide (Iconify), trait 2, 16 px dans l'interface, 12–14 px dans les métadonnées.
+- **Icônes** : Lucide (Iconify), trait 2, 16 px dans l'interface, 12–14 px dans les métadonnées. Composant `<Icon name="…" />` : SVG embarqués (`src/components/ui/icons.generated.ts`), nouvelle icône = l'ajouter dans `scripts/gen-icons.ts` puis `pnpm icons:gen`.
 - **Transitions** : 150 ms sur couleurs/bordures/ombres.
 - **Textures** : aucune (le grain papier est écarté).
 
@@ -132,9 +132,12 @@ Fond `surface`, 4 colonnes (logo + accroche + réseaux · Lire · Créer · Tale
 
 ## 6. Composants à implémenter
 
-- [ ] Aligner `Button`, `Input`, `Divider` existants sur cette spec (variantes, tailles, `h-control`, `rounded-md`, `text-on-primary`)
-- [ ] Select, Textarea, OTP, Checkbox/Radio/Switch, Chips, Badges
-- [ ] Alert, Toast, Tooltip, Modal, Tabs, Breadcrumbs, Pagination
+Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante : **`/lab/ui`**.
+
+- [x] Aligner `Button`, `Input`, `Divider` existants sur cette spec (variantes, tailles, `h-control`, `rounded-md`, `text-on-primary`)
+- [x] Select, Textarea, OTP, Checkbox/Radio/Switch, Chips, Badges (+ `Field`, `Segmented`, `ButtonGroup`)
+- [x] Alert, Toast, Tooltip, Modal, Tabs, Breadcrumbs, Pagination (+ `Card`, `Menu`, `Progress`, `Skeleton`, `Avatar`, `Kbd`, `Spinner`)
+- [ ] Menu déroulant interactif (ouverture, positionnement, filtre, clavier) — `Menu`/`MenuItem` sont présentationnels
 - [ ] Header flottant + Footer
 - [ ] Carte d'histoire
 - [ ] Studio : nœud, arête « choix », barre d'outils, panneau + rail
@@ -142,7 +145,7 @@ Fond `surface`, 4 colonnes (logo + accroche + réseaux · Lire · Créer · Tale
 
 ## 7. Pages prioritaires (ordre du TODO)
 
-1. Connexion/inscription
+1. ~~Connexion/inscription~~ — fait (`/auth`, `src/components/auth/AuthFlow.tsx` : e-mail → code → pseudo, OAuth, erreurs `?error=`)
 2. Accueil — CTA + romans
 3. Profil & paramètres
 4. Studio (xyflow + panneau)
@@ -152,7 +155,7 @@ Fond `surface`, 4 colonnes (logo + accroche + réseaux · Lire · Créer · Tale
 
 - **Mode sombre** : non défini (studio et/ou lecture de nuit).
 - **Logo** : la plume du lab est provisoire.
-- **Tutoiement / vouvoiement** : la page de connexion actuelle tutoie, le lab vouvoie.
+- **Tutoiement / vouvoiement** : la page de connexion tutoie (y compris messages d'erreur et toasts), le lab vouvoie.
 - **Couvertures par défaut** : couleurs/dégradés par genre quand l'auteur n'a pas fourni d'image.
 - **Zoom initial du graphe** : en gauche → droite, le cadrage initial est assez dézoomé (~0,7) ; à régler dans le vrai studio.
 - **Thèmes de lecture par histoire** (roadmap « personnalisation ») : quels tokens l'auteur pourra surcharger.

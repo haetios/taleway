@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Button from "../ui/Button";
+import { Button } from "../ui/Button";
 
 export default function Header() {
     return(
@@ -9,7 +9,7 @@ export default function Header() {
             </div>
 
             <div>
-                <Button type="primary" href="/auth" content="Se connecter" />
+                <Button href="/auth">Se connecter</Button>
             </div>
         </header>
     )
