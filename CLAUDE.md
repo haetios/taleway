@@ -18,11 +18,11 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 
 1. **Clarifier** : reformuler la demande ; questions au PO si besoin, avant tout test/code.
 2. **Tests d'abord** : lancer `test-writer` (`model: sonnet`, `effort: high`) avec la **demande du PO citée mot pour mot** + les décisions de clarification. Front → Playwright (`tests/e2e/`), API → vitest (`tests/integration/`), fonctions pures → vitest (`tests/unit/`). Vérifier que les tests sont **rouges** pour la bonne raison.
-2bis. **Review des tests seuls** (décision PO 2026-12-02) : lancer `test-reviewer` (`model: sonnet`, `effort: medium`) sur les tests uniquement, **avant de coder** (couverture de la demande, pertinence, déterminisme, rouges pour la bonne raison). REFUSÉ → le test-writer corrige (SendMessage), puis nouvelle review des tests (SendMessage au même test-reviewer). On ne code que sur des tests APPROUVÉS.
+2bis. **Review des tests seuls** (décision PO 2026-12-02) : lancer `test-reviewer` (`model: sonnet`, `effort: medium`) sur les tests uniquement, **avant de coder** (couverture de la demande, pertinence, déterminisme, rouges pour la bonne raison). REFUSÉ → le test-writer corrige (SendMessage), puis nouvelle review des tests (SendMessage au même test-reviewer). On ne code que sur des tests APPROUVÉS. **Maximum 3 refus** (voir 6).
 3. **Implémenter** jusqu'au vert + synchro docs (`docs/API.yml`, `DB.dbml`, `DESIGN.md`, `CLAUDE.md`, `ci.yml`).
 4. **Auto-vérifier** : `npx tsc --noEmit -p .`, `pnpm -s lint <chemins>`, `pnpm test`, `pnpm test:e2e`.
 5. **Review finale** (code + tests) : lancer `code-reviewer` (`model: opus`, `effort: medium`) avec la demande du PO citée, le résumé du changement, les fichiers (code + tests) et les résultats des tests.
-6. **Itérer** : tant que le verdict est **REFUSÉ** (🔴/🟠), corriger puis relancer la review (SendMessage au même code-reviewer pour garder le contexte). Point d'un reviewer jugé erroné → justification preuves à l'appui au tour suivant ; désaccord persistant, test contestable ou contradiction avec la demande → **arbitrage du PO**.
+6. **Itérer** : tant que le verdict est **REFUSÉ** (au moins un critère ❌ de la checklist), corriger puis relancer la review (SendMessage au même code-reviewer pour garder le contexte). Point d'un reviewer jugé erroné → justification preuves à l'appui au tour suivant ; désaccord persistant, test contestable ou contradiction avec la demande → **arbitrage du PO**. **Plafond (décision PO 2026-12-02) : 3 cycles refus/correction maximum par review** (tests seuls et review finale, comptés séparément) : au 3ᵉ REFUSÉ, on s'arrête et on demande l'arbitrage du PO (points restants, avis du lead dev) au lieu de relancer. Les 🟡 (hors checklist) ne déclenchent jamais de nouveau cycle.
 7. **Présenter au PO** : uniquement après **APPROUVÉ** — résumé, tests ajoutés, points de review traités/écartés, limites, message de commit proposé. Puis attendre le feu vert.
 
 Agent créé en cours de session (type pas encore chargé) → lancer un agent `general-purpose` avec `model`/`effort` ci-dessus en lui demandant d'appliquer le fichier `.claude/agents/<nom>.md`.
@@ -92,7 +92,7 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 - **Mise à jour immédiate** : dès qu'une erreur nouvelle est rencontrée et résolue (cause racine + fix en une ligne), l'agent l'ajoute à "Erreurs rencontrées & fixes" — pas le développeur.
 - **Après tout changement de convention** (handler, validation, test), refléter la convention dans "Conventions code".
 - **Format** : une ligne = un fait vérifié. Pas de prose, pas de "peut-être". Si une info devient fausse (version changée, API retirée), la corriger ou la supprimer — jamais laisser traîner du périmé.
-- **Style des réponses** : concis et clair en permanence (minimiser les tokens). Revues de code sous forme de tableau avec code couleur : 🟡 jaune (cosmétique), 🟠 orange (à corriger), 🔴 rouge (bug/bloquant).
+- **Style des réponses** : concis et clair en permanence (minimiser les tokens). Revues (test-reviewer, code-reviewer) = checklist binaire ✅/❌ (critères T1–T10 / C1–C16 dans `.claude/agents/`) ; REFUSÉ seulement si un critère est ❌ avec preuve ; remarques 🟡 non bloquantes.
 
 ## Commandes
 
