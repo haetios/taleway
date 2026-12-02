@@ -11,7 +11,7 @@ const ICONS = [
     // Navigation & actions
     'plus', 'minus', 'search', 'bell', 'chevron-down', 'chevron-up', 'chevron-right', 'chevron-left', 'arrow-right', 'arrow-left',
     'x', 'check', 'ellipsis', 'filter', 'copy', 'link', 'external-link', 'undo-2', 'redo-2', 'save', 'upload', 'trash-2',
-    'house', 'log-out', 'settings', 'user', 'mail', 'at-sign', 'globe', 'shield', 'credit-card', 'keyboard', 'circle-help',
+    'house', 'menu', 'log-out', 'settings', 'user', 'mail', 'at-sign', 'globe', 'shield', 'credit-card', 'keyboard', 'circle-help',
     // Lecture & catalogue
     'book-open', 'library', 'compass', 'heart', 'bookmark', 'eye', 'star', 'clock', 'message-circle', 'flame', 'feather',
     'swords', 'ghost', 'search-check', 'layout-grid', 'list', 'sliders-horizontal', 'moon', 'sun',

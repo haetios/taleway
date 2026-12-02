@@ -1,34 +1,14 @@
 'use client'
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { api } from "@/lib/api-client"
 import { Dropdown } from "@/components/ui/Dropdown"
 import { Avatar } from "@/components/ui/Feedback"
 import { MenuItem, MenuSeparator } from "@/components/ui/Overlay"
-import { useToast } from "@/components/ui/Toast"
+import { ACCOUNT_LINKS } from "./account-links"
+import { useLogout } from "./useLogout"
 
-/** Menu du compte connecté (avatar) : liens perso + déconnexion (POST /api/auth/logout). */
+/** Menu du compte connecté (avatar, barre ≥ 768 px) : liens perso + déconnexion. Version mobile : MobileAccount. */
 export function AccountMenu({ username }: { username: string }) {
-    const router = useRouter()
-    const toast = useToast()
-    const [pending, setPending] = useState(false)
-
-    const logout = async () => {
-        setPending(true)
-        const result = await api('/auth/logout', { method: 'POST' })
-        setPending(false)
-
-        // 401 = session déjà expirée : l'utilisateur est de fait déconnecté
-        if (!result.ok && result.status !== 401) {
-            toast({ tone: 'danger', title: 'Déconnexion impossible', description: 'Réessaie dans quelques instants.' })
-            return
-        }
-
-        toast({ tone: 'success', title: 'À bientôt !', description: 'Tu es déconnecté.' })
-        router.push('/')
-        router.refresh()
-    }
+    const { logout, pending } = useLogout()
 
     return (
         <Dropdown label="Mon compte" trigger={<Avatar name={username} />}>
@@ -37,9 +17,9 @@ export function AccountMenu({ username }: { username: string }) {
                 <div className="text-xs text-muted">Connecté</div>
             </div>
             <MenuSeparator />
-            <MenuItem href="/studio" icon="pen-tool">Mes histoires</MenuItem>
-            <MenuItem href="/library" icon="library">Ma bibliothèque</MenuItem>
-            <MenuItem href="/settings" icon="settings">Paramètres</MenuItem>
+            {ACCOUNT_LINKS.map((link) => (
+                <MenuItem key={link.href} href={link.href} icon={link.icon}>{link.label}</MenuItem>
+            ))}
             <MenuSeparator />
             <MenuItem icon="log-out" onClick={logout} disabled={pending}>Se déconnecter</MenuItem>
         </Dropdown>

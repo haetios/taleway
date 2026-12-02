@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/cn"
 import { Icon, type IconName } from "@/components/ui/Icon"
+import { navLinkClasses } from "./nav-link-classes"
 
 const NAV: { href: string, label: string, icon: IconName }[] = [
     { href: '/', label: 'Explorer', icon: 'compass' },
@@ -17,23 +18,20 @@ function isActive(href: string, pathname: string | null): boolean {
     return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)
 }
 
-/** Navigation principale ; `pathname` null = rendu sans lien actif (fallback de prérendu). */
-export function NavLinks({ pathname }: { pathname: string | null }) {
+/**
+ * Navigation principale. `pathname` null = rendu sans lien actif (fallback de prérendu).
+ * `vertical` : liste du menu mobile.
+ * L'appelant fournit l'affichage via `className` (`flex`, ou `hidden md:flex` dans la barre) :
+ * le composant n'en pose aucun, pour éviter deux utilitaires `display` concurrents (erreur n°23).
+ */
+export function NavLinks({ pathname, vertical = false, className }: { pathname: string | null, vertical?: boolean, className?: string }) {
     return (
-        <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Navigation principale" className={cn('gap-1', vertical ? 'flex-col' : 'items-center', className)}>
             {NAV.map((item) => {
                 const active = isActive(item.href, pathname)
                 return (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                            'inline-flex h-8.5 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150',
-                            active ? 'bg-primary-soft text-primary-text' : 'text-muted hover:bg-hover hover:text-foreground',
-                        )}
-                    >
-                        <Icon name={item.icon} size={15} />
+                    <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={navLinkClasses(active, vertical)}>
+                        <Icon name={item.icon} size={vertical ? 16 : 15} />
                         {item.label}
                     </Link>
                 )
@@ -44,8 +42,8 @@ export function NavLinks({ pathname }: { pathname: string | null }) {
 
 /**
  * Navigation avec lien actif. usePathname peut suspendre (routes à paramètre dynamique + cacheComponents) :
- * à placer sous <Suspense fallback={<NavLinks pathname={null} />}>.
+ * à placer sous <Suspense fallback={<NavLinks pathname={null} … />}> avec les mêmes props.
  */
-export function HeaderNav() {
-    return <NavLinks pathname={usePathname()} />
+export function HeaderNav({ vertical, className }: { vertical?: boolean, className?: string }) {
+    return <NavLinks pathname={usePathname()} vertical={vertical} className={className} />
 }

@@ -2,14 +2,33 @@
 
 ## Contexte projet
 
-Plateforme de **romans interactifs** (histoires à choix multiples, graphe de nœuds). Stack : **Next.js 16 (App Router) + Drizzle ORM v1.0-rc + Supabase (auth + local dev) + PostgreSQL + Tailwind v4 + vitest**. Style visuel : **défini dans `docs/DESIGN.md`** (tokens dans `src/app/globals.css`, référence visuelle `/lab/taleway`) — utiliser les tokens Tailwind (`bg-surface`, `text-muted`, `rounded-md`, `h-control`…), jamais de couleurs en dur. Design-first : `DB.dbml` (schéma BDD), `docs/API.yml` (contrat OpenAPI). Workflow : **TDD** — écrire les tests vitest AVANT le handler, puis `pnpm test` doit être vert.
+Plateforme de **romans interactifs** (histoires à choix multiples, graphe de nœuds). Stack : **Next.js 16 (App Router) + Drizzle ORM v1.0-rc + Supabase (auth + local dev) + PostgreSQL + Tailwind v4 + vitest**. Style visuel : **défini dans `docs/DESIGN.md`** (tokens dans `src/app/globals.css`, référence visuelle `/lab/taleway`) — utiliser les tokens Tailwind (`bg-surface`, `text-muted`, `rounded-md`, `h-control`…), jamais de couleurs en dur. Design-first : `DB.dbml` (schéma BDD), `docs/API.yml` (contrat OpenAPI). Workflow : **TDD** — tests écrits AVANT le code par le subagent `test-writer` (vitest pour l'API, Playwright pour le front), puis `pnpm test` / `pnpm test:e2e` doivent être verts (voir « Organisation de l'équipe »).
 
 **LIRE `AGENTS.md` (racine)** : régénéré par `next dev`, prévient que Next 16 a des breaking changes. **Toujours consulter `node_modules/next/dist/docs/`** avant d'écrire du code Next — APIs/déprecations divergent des habitudes.
 
+## Organisation de l'équipe (rôles) — TDD
+
+- **PO / CEO (humain)** : décide du produit, valide, **seul à commiter**. Donne le feu vert étape par étape : une étape = une demande → tests → code → review → commit du PO → étape suivante.
+- **Lead dev (session principale, Opus, effort high)** : React/Next expérimenté. Code propre, maintenable, documenté (un autre dev doit pouvoir reprendre). **Doit demander au PO** (AskUserQuestion) dès qu'un point produit/UX est flou, contradictoire ou absent de `docs/DESIGN.md` — ne pas trancher seul une question produit. Peut et doit contester une demande qui semble incohérente. Ne modifie pas les tests du test-writer pour les faire passer (sauf erreur de test avérée, signalée au reviewer).
+- **Test-writer (subagent `test-writer`, Opus, effort high)** : `.claude/agents/test-writer.md`. Écrit les tests **avant** l'implémentation, d'après la demande du PO (sans lire le code en cours). N'écrit que dans `tests/`.
+- **Reviewer (subagent `reviewer`, Opus, effort medium)** : `.claude/agents/reviewer.md`. Relit chaque changement : conformité à la demande, bugs, concurrence, conventions, **pertinence et passage des tests**. Lecture seule.
+
+### Boucle de travail (obligatoire pour toute modification de code)
+
+1. **Clarifier** : reformuler la demande ; questions au PO si besoin, avant tout test/code.
+2. **Tests d'abord** : lancer `test-writer` (`model: opus`, `effort: high`) avec la **demande du PO citée mot pour mot** + les décisions de clarification. Front → Playwright (`tests/e2e/`), API → vitest (`tests/integration/`). Vérifier que les tests sont **rouges** pour la bonne raison.
+3. **Implémenter** jusqu'au vert + synchro docs (`docs/API.yml`, `DB.dbml`, `DESIGN.md`, `CLAUDE.md`, `ci.yml`).
+4. **Auto-vérifier** : `npx tsc --noEmit -p .`, `pnpm -s lint <chemins>`, `pnpm test`, `pnpm test:e2e`.
+5. **Review** : lancer `reviewer` (`model: opus`, `effort: medium`) avec la demande du PO citée, le résumé du changement, les fichiers (code + tests) et les résultats des tests.
+6. **Itérer** : tant que le verdict est **REFUSÉ** (🔴/🟠), corriger puis relancer la review (SendMessage au même reviewer pour garder le contexte). Point du reviewer jugé erroné → justification preuves à l'appui au tour suivant ; désaccord persistant, test contestable ou contradiction avec la demande → **arbitrage du PO**.
+7. **Présenter au PO** : uniquement après **APPROUVÉ** — résumé, tests ajoutés, points de review traités/écartés, limites, message de commit proposé. Puis attendre le feu vert.
+
+Agent créé en cours de session (type pas encore chargé) → lancer un agent `general-purpose` avec `model`/`effort` ci-dessus en lui demandant d'appliquer le fichier `.claude/agents/<nom>.md`.
+
 ## Règles de travail
 
-- **Ne JAMAIS modifier `TODO.md`** — il appartient au développeur.
-- **Ne jamais faire les commits** : l'agent propose un message de commit, le développeur commit lui-même.
+- **Ne JAMAIS modifier `TODO.md`** — il appartient au PO.
+- **Ne jamais faire les commits** (ni `git add`/`stash`/`reset`) : l'agent propose un message de commit, le PO commit lui-même.
 - **Après TOUT changement d'API/route** : `pnpm test` (les tests tapent le dev server sur :3000 + Supabase local). Prérequis : `next dev` lancé, `pnpm db:start` fait.
 - **Synchro docs/tests/ci = responsabilité de l'agent** : après tout changement de route/handler/schéma, l'agent DOIT vérifier et mettre à jour `docs/API.yml` (contrat OpenAPI : paths, statuts, schemas) et `DB.dbml` (si le schéma BDD bouge). Idem pour la ci.yml et les tests : un nouveau comportement = un test qui le couvre ; un comportement changé = le test ajusté. Ne jamais laisser code, docs et tests diverger — c'est l'agent qui vérifie cette synchronisation à chaque changement, pas le développeur.
 - **Après tout changement de `src/db/schema.ts`** : `pnpm db:gen` (historique versionné dans `drizzle/`) — le schéma est appliqué par `drizzle-kit push` (`pnpm db:push` ou `pnpm db:reset`), PAS par des SQL copiés dans supabase (dossier migrations supprimé, workflow à une seule source de vérité).
@@ -61,6 +80,8 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 
 25. **supabase-js en prérendu → "unstable value `Date.now()`"** (header, route `/`) : même sous `<Suspense>`, le prefetch runtime (`partialPrefetching`) fournit les cookies mais interdit l'heure. Fix : `await connection()` avant toute lecture de session (`getCurrentUser`). Idem `new Date()` dans un composant prérendu → `'use cache'` + `cacheLife` (année du footer).
 
+26. **Fonction exportée d'un module `'use client'` appelée depuis un Server Component** → 500 « Attempted to call X() from the server but X is on the client » (seulement dans l'état qui rend ce composant serveur : ici menu mobile connecté). Fix : helpers partagés serveur/client dans un module neutre (ex. `nav-link-classes.ts`), jamais dans un fichier `'use client'`.
+
 ## Entretien de ce fichier (rôle de l'agent)
 
 - **Mise à jour immédiate** : dès qu'une erreur nouvelle est rencontrée et résolue (cause racine + fix en une ligne), l'agent l'ajoute à "Erreurs rencontrées & fixes" — pas le développeur.
@@ -77,10 +98,13 @@ pnpm db:reset     # recrée tout (supabase stop/start) + drizzle-kit push (sché
 pnpm db:gen       # drizzle-kit generate → copier migration.sql dans supabase/migrations/
 pnpm test         # vitest run (intégration : tests/integration/)
 pnpm test:watch
+pnpm test:e2e     # playwright test (tests/e2e/, Chromium) — mêmes prérequis que pnpm test
 pnpm icons:gen    # régénère src/components/ui/icons.generated.ts depuis scripts/gen-icons.ts
 ```
 
-## Tests d'intégration (patterns)
+## Tests (patterns)
+
+- **E2E front (Playwright)** : `tests/e2e/*.spec.ts`, config `playwright.config.ts` (pas de `webServer` : `pnpm dev` déjà lancé). Sélecteurs accessibles (`getByRole`/`getByLabel`), tailles d'écran via `page.setViewportSize`, connexion via l'API + Mailpit dans le contexte du navigateur. CI : job après `pnpm test` (`playwright install --with-deps chromium`).
 
 - Helpers : `tests/helpers/mailpit.ts` — `clearMailpit()`, `getOtpCode(email)` (poll `/api/v1/search` + regex `\d{6}`).
 - Gabarit `tests/integration/auth.test.ts` : POST JSON util, extraction cookie `set-cookie` (nom `sb-...`), circuit complet (signup → code Mailpit → verify → session → profil → conflit).

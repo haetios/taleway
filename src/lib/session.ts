@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { eq } from "drizzle-orm"
 import { connection } from "next/server"
 import { db } from "@/db"
@@ -10,9 +11,11 @@ export type CurrentUser = { id: string, username: string | null }
 /**
  * Lit la session (cookies) côté serveur pour l'affichage (header, pages).
  * Lecture de requête : à appeler sous un <Suspense> (cacheComponents).
+ * Mémoïsé par requête (React `cache`) : plusieurs composants (barre + menu mobile, pages)
+ * peuvent l'appeler sans multiplier les appels GoTrue / requêtes SQL.
  * Les écritures restent protégées par les route handlers (getUserFromSupabase).
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     // supabase-js lit l'heure (Date.now, expiration du jeton) : interdit en prérendu (y compris prefetch
     // runtime où les cookies sont dispo) → arrêt explicite du prérendu ici
     await connection()
@@ -27,4 +30,4 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
         .where(eq(profiles.id, user.id))
 
     return { id: user.id, username: profile?.username ?? null }
-}
+})

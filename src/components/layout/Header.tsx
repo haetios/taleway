@@ -1,41 +1,71 @@
+import Link from "next/link"
 import { Suspense } from "react"
 import { getCurrentUser } from "@/lib/session"
 import { Button } from "@/components/ui/Button"
-import { Skeleton } from "@/components/ui/Feedback"
+import { Avatar, Skeleton } from "@/components/ui/Feedback"
+import { Icon } from "@/components/ui/Icon"
+import { ACCOUNT_LINKS } from "./account-links"
 import { AccountMenu } from "./AccountMenu"
+import { HeaderFrame } from "./HeaderFrame"
 import { HeaderNav, NavLinks } from "./HeaderNav"
+import { navLinkClasses } from "./nav-link-classes"
 import { HeaderSearch } from "./HeaderSearch"
 import { Logo } from "./Logo"
+import { LogoutButton } from "./LogoutButton"
 
 /**
- * Header flottant « Sauge » (docs/DESIGN.md §5) : sticky, détaché du bord, fond translucide flouté.
- * Coquille statique (prérendue) ; la nav active et le compte (lecture de session) arrivent sous <Suspense>.
+ * Header flottant « Sauge » (docs/DESIGN.md §5). Server Component : compose le contenu,
+ * HeaderFrame (client) porte le cadre sticky et l'état du menu mobile.
+ *
+ * Répartition selon la largeur (choix PO) :
+ *   ≥ 1024 px    : logo, nav, recherche, compte, « Créer une histoire »
+ *   768–1023 px  : logo, nav, compte, [+], ☰ → panneau : recherche
+ *   < 768 px     : logo, [+], ☰ → panneau : recherche, nav, compte
+ * Nav active et compte (lecture de session) arrivent sous <Suspense> (cacheComponents).
  */
 export default function Header() {
     return (
-        <header className="sticky top-0 z-40 px-4 pt-3">
-            <div className="mx-auto flex h-15 max-w-310 items-center gap-6 rounded-lg border border-border bg-surface/82 px-5 shadow-md backdrop-blur-md">
-                <Logo />
-
-                <Suspense fallback={<NavLinks pathname={null} />}>
-                    <HeaderNav />
-                </Suspense>
-
-                <div className="ml-auto flex items-center gap-2">
-                    <HeaderSearch />
-                    <Suspense fallback={<Skeleton className="h-control-sm w-28 rounded-md" />}>
-                        <HeaderAccount />
+        <HeaderFrame
+            brand={(
+                <>
+                    <Logo />
+                    <Suspense fallback={<NavLinks pathname={null} className="hidden md:flex" />}>
+                        <HeaderNav className="hidden md:flex" />
                     </Suspense>
+                </>
+            )}
+            actions={(
+                <>
+                    <HeaderSearch />
+                    <div className="hidden md:flex">
+                        <Suspense fallback={<Skeleton className="h-control-sm w-28 rounded-md" />}>
+                            <HeaderAccount />
+                        </Suspense>
+                    </div>
                     <Button size="sm" href="/studio" icon="plus" aria-label="Créer une histoire">
                         <span className="hidden sm:inline">Créer une histoire</span>
                     </Button>
+                </>
+            )}
+            menu={(
+                <div className="md:hidden">
+                    <div className="mt-3 border-t border-border pt-3">
+                        <Suspense fallback={<NavLinks pathname={null} vertical className="flex" />}>
+                            <HeaderNav vertical className="flex" />
+                        </Suspense>
+                    </div>
+                    <div className="mt-3 border-t border-border pt-3">
+                        <Suspense fallback={<Skeleton className="h-control w-full rounded-md" />}>
+                            <MobileAccount />
+                        </Suspense>
+                    </div>
                 </div>
-            </div>
-        </header>
+            )}
+        />
     )
 }
 
-/** Partie dépendante de la session : connexion, fin d'inscription ou menu du compte. */
+/** Compte dans la barre (≥ 768 px) : connexion, fin d'inscription ou menu avatar. */
 async function HeaderAccount() {
     const user = await getCurrentUser()
 
@@ -49,4 +79,33 @@ async function HeaderAccount() {
     }
 
     return <AccountMenu username={user.username} />
+}
+
+/** Compte dans le menu mobile (< 768 px) : mêmes états que HeaderAccount, liens à plat. */
+async function MobileAccount() {
+    const user = await getCurrentUser()
+
+    if (!user) {
+        return <Button variant="secondary" block href="/auth">Se connecter</Button>
+    }
+
+    if (!user.username) {
+        return <Button variant="soft" block href="/auth">Choisir mon pseudo</Button>
+    }
+
+    return (
+        <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2.5 px-3 pb-2">
+                <Avatar name={user.username} />
+                <span className="text-sm font-semibold">@{user.username}</span>
+            </div>
+            {ACCOUNT_LINKS.map((link) => (
+                <Link key={link.href} href={link.href} className={navLinkClasses(false, true)}>
+                    <Icon name={link.icon} />
+                    {link.label}
+                </Link>
+            ))}
+            <LogoutButton />
+        </div>
+    )
 }

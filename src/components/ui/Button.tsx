@@ -1,5 +1,5 @@
 import Link from "next/link"
-import type { ButtonHTMLAttributes, ReactNode } from "react"
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react"
 import { cn } from "@/lib/cn"
 import { Icon, Spinner, type IconName } from "./Icon"
 
@@ -40,6 +40,8 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
     block?: boolean
     /** Rend un <Link> (navigation) au lieu d'un <button> */
     href?: string
+    /** Réf. du <button> (ignorée avec `href`) */
+    ref?: Ref<HTMLButtonElement>
     children?: ReactNode
 }
 
@@ -87,7 +89,7 @@ export function Button(
 
     if (href) {
         return (
-            <Link href={href} className={classes} aria-disabled={disabled || loading || undefined}>
+            <Link href={href} className={classes} aria-disabled={disabled || loading || undefined} {...linkAttributes(props)}>
                 {content}
             </Link>
         )
@@ -103,6 +105,16 @@ export function Button(
         >
             {content}
         </button>
+    )
+}
+
+/**
+ * Attributs de `props` transmis au <Link> (variante `href`) : accessibilité (`aria-*`, ex. le nom
+ * d'un bouton icône), `data-*`, `id`, `title`. Les attributs propres à <button> (type, form, ref…) sont ignorés.
+ */
+function linkAttributes(props: object): Record<string, unknown> {
+    return Object.fromEntries(
+        Object.entries(props).filter(([key]) => key.startsWith('aria-') || key.startsWith('data-') || key === 'id' || key === 'title'),
     )
 }
 

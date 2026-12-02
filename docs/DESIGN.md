@@ -82,6 +82,13 @@ Teintes dérivées (badges, alertes) : `color-mix(in oklab, <ton> X%, transparen
 Sticky, détaché du bord (marge 12 px / 16 px), fond `surface` à 82 % + `backdrop-blur` 12 px, bordure, `rounded-lg`, `shadow-md`, hauteur 60 px, largeur max. 1240 px.
 Gauche : logo + nav (Explorer, Bibliothèque, Studio) — liens 34 px, `rounded-md`, actif = `primary-soft` + `primary-text`.
 Droite : recherche (`Titre, @auteur, #tag…` + `Ctrl K`), notifications, « Se connecter » (secondaire), « Créer une histoire » (primaire).
+**Menu mobile** (décidé par le PO le 2026-12-02) : bouton ☰ (fantôme, `sm`) en fin de barre sous 1024 px ; ouvre un panneau sous le header (carte `surface` `rounded-lg` `shadow-lg`, même largeur que la barre).
+| Largeur | Barre | Panneau |
+| --- | --- | --- |
+| ≥ 1024 px | logo, nav, recherche, compte, « Créer une histoire » | — (pas de ☰) |
+| 768–1023 px | logo, nav, compte, « Créer une histoire », ☰ | recherche |
+| < 768 px | logo, « + » (icône seule), ☰ | recherche, nav (verticale, lien actif), compte (« Se connecter » / « Choisir mon pseudo » / @pseudo + liens + « Se déconnecter ») |
+Fermeture : ☰, Échap (focus rendu au bouton), clic hors du header, lien suivi, recherche lancée, retour/avance navigateur, passage ≥ 1024 px.
 
 ### Boutons
 Variantes : **primaire**, **secondaire** (fond `surface`, bordure `border-strong`), **doux** (`primary-soft`), **fantôme**, **danger**, **danger fantôme**. Tailles sm / md / lg ; bouton icône carré ; groupe de boutons accolés. Désactivé : opacité 45 %. Chargement : icône qui tourne + libellé.
@@ -138,7 +145,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - [x] Select, Textarea, OTP, Checkbox/Radio/Switch, Chips, Badges (+ `Field`, `Segmented`, `ButtonGroup`)
 - [x] Alert, Toast, Tooltip, Modal, Tabs, Breadcrumbs, Pagination (+ `Card`, `Menu`, `Progress`, `Skeleton`, `Avatar`, `Kbd`, `Spinner`)
 - [x] Menu déroulant interactif `Dropdown` (clic extérieur, Échap/Tab, flèches) — reste : filtre + action « Créer… » pour le studio
-- [x] Header flottant + Footer (`src/components/layout/`) — reste : menu mobile (nav masquée < 768 px, recherche < 1024 px), notifications (pas d'API)
+- [x] Header flottant + Footer (`src/components/layout/`) + menu mobile — reste : notifications (pas d'API)
 - [ ] Carte d'histoire
 - [ ] Studio : nœud, arête « choix », barre d'outils, panneau + rail
 - [ ] Lecteur + panneau debug
