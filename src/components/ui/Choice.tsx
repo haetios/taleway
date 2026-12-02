@@ -1,3 +1,4 @@
+import Link from "next/link"
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react"
 import { cn } from "@/lib/cn"
 import { Icon } from "./Icon"
@@ -102,24 +103,30 @@ export function Segmented<T extends string>(
     )
 }
 
-/** Chip de filtre (active = `primary-soft` + bordure primaire). Ex : <Chip active onClick={…}>#horreur</Chip> */
+/** Chip de filtre (active = `primary-soft` + bordure primaire). Ex : <Chip active onClick={…}>Horreur</Chip> · <Chip href="/?q=…">Horreur</Chip> */
 export function Chip(
-    { active = false, className, children, ...props }:
-    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { active?: boolean, children: ReactNode }
+    { active = false, href, className, children, ...props }:
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
+        active?: boolean
+        /** Rend un <Link> (filtre porté par l'URL) : l'état actif est alors `aria-current="page"` */
+        href?: string
+        children: ReactNode
+    }
 ) {
+    const classes = cn(
+        'inline-flex h-7.5 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border px-3 text-small transition-colors duration-150',
+        active
+            ? 'border-primary bg-primary-soft font-semibold text-primary-text'
+            : 'border-border-strong bg-surface text-foreground hover:bg-hover',
+        className,
+    )
+
+    if (href) {
+        return <Link href={href} aria-current={active ? 'page' : undefined} className={classes}>{children}</Link>
+    }
+
     return (
-        <button
-            type="button"
-            aria-pressed={active}
-            {...props}
-            className={cn(
-                'inline-flex h-7.5 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm border px-3 text-small transition-colors duration-150',
-                active
-                    ? 'border-primary bg-primary-soft font-semibold text-primary-text'
-                    : 'border-border-strong bg-surface text-foreground hover:bg-hover',
-                className,
-            )}
-        >
+        <button type="button" aria-pressed={active} {...props} className={classes}>
             {children}
         </button>
     )

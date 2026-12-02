@@ -5,10 +5,10 @@ import { rateLimit, storyCreationLimiter } from "@/lib/rate-limit";
 import { s200, s201, s400, s409 } from "@/lib/responses";
 import { buildSlug } from "@/lib/slug";
 import { getUserFromSupabase } from "@/lib/supabase";
-import { storyWithoutGraph } from "@/types/story-without-graph";
+import { listPublishedStories } from "@/services/story-catalog";
 import { titleRule } from "@/validations/rules/title";
 import { queryParamSchema } from "@/validations/schemas/query-params";
-import { and, eq, inArray, like, ne, SQL } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
@@ -60,42 +60,15 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-    const queryParams = request.nextUrl.searchParams
-
     // Vérification format
-    const result = queryParamSchema.safeParse(Object.fromEntries(queryParams))
+    const result = queryParamSchema.safeParse(Object.fromEntries(request.nextUrl.searchParams))
 
     if (!result.success) {
         return s400(result.error.issues[0].message)
     }
 
-    const validQueryParams = result.data
+    // Catalogue paginé (services/story-catalog.ts)
+    const { data, meta } = await listPublishedStories(result.data)
 
-    // Préparation des filtres
-    const conditions: SQL[] = []
-
-    if (validQueryParams.title) {
-        conditions.push(like(stories.title, '%' + validQueryParams.title + '%'))
-    }
-
-    if (validQueryParams.categories) {
-        conditions.push(inArray(stories.category, validQueryParams.categories))
-    }
-
-    if (validQueryParams.authors) {
-        conditions.push(inArray(stories.profileId, validQueryParams.authors))
-    }
-
-    // Récupération des romans
-    const storyList = await db
-        .select(storyWithoutGraph)
-        .from(stories)
-        .where(
-            and(
-                eq(stories.status, StoryStatus.published),
-                ...conditions
-            )
-        )
-
-    return s200(storyList)
+    return s200(data, meta)
 }

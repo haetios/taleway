@@ -181,15 +181,19 @@ paths:
           $ref: '#/components/responses/Conflict'
 
     get:
-      summary: Lister les histoires publiées
+      summary: Lister les histoires publiées (catalogue, scroll infini)
       description: |
-        Filtres combinables via query params. Les brouillons et archivées ne
+        Filtres combinables via query params (ET logique). Les brouillons et archivées ne
         sont jamais listés. Le graphe n'est jamais exposé ici.
+        Tri : plus récentes d'abord (id décroissant = ordre de création).
+        Pagination par curseur (keyset) : passer `meta.nextCursor` de la réponse précédente
+        dans `cursor` ; `nextCursor: null` = fin de liste. Stable même si des histoires sont
+        publiées entre deux pages (pas de doublon ni de saut).
       tags: [Story]
       parameters:
         - name: title
           in: query
-          description: Filtre LIKE sur le titre (sous-chaîne)
+          description: Sous-chaîne du titre, insensible à la casse (`%` et `_` pris littéralement)
           schema:
             type: string
         - name: categories
@@ -202,18 +206,49 @@ paths:
           description: Liste CSV d'ids de profils
           schema:
             type: string
+        - name: author
+          in: query
+          description: Sous-chaîne du pseudo de l'auteur, insensible à la casse (`?author=mae`)
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Nombre d'histoires par page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 24
+        - name: cursor
+          in: query
+          description: Curseur de la page suivante (`meta.nextCursor` reçu) — id de la dernière histoire de la page précédente
+          schema:
+            type: integer
+            minimum: 1
       responses:
         '200':
-          description: Liste (vide possible)
+          description: Page de résultats (vide possible)
           content:
             application/json:
               schema:
                 type: object
+                required: [data, meta]
                 properties:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/StoryMetadata'
+                      $ref: '#/components/schemas/StoryListItem'
+                  meta:
+                    type: object
+                    required: [nextCursor, total]
+                    properties:
+                      nextCursor:
+                        type: integer
+                        nullable: true
+                        description: À passer dans `cursor` pour la page suivante ; null = plus de résultats
+                      total:
+                        type: integer
+                        description: Nombre total d'histoires correspondant aux filtres (indépendant du curseur)
         '400':
           $ref: '#/components/responses/BadRequest'
 
@@ -623,6 +658,17 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    StoryListItem:
+      description: Élément du catalogue — StoryMetadata + pseudo de l'auteur
+      allOf:
+        - $ref: '#/components/schemas/StoryMetadata'
+        - type: object
+          properties:
+            authorUsername:
+              type: string
+              nullable: true
+              description: Pseudo de l'auteur ; null si le profil a été supprimé
 
     Story:
       allOf:

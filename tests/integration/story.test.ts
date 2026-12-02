@@ -57,83 +57,245 @@ describe("POST /api/story", () => {
   });
 });
 
+
+// ---------------------------------------------------------------------------
+// GET /api/story — catalogue (page d'accueil, scroll infini)
+// Contrat : docs/API.yml — réponse { data: StoryListItem[], meta: { nextCursor, total } },
+// tri id décroissant, pagination keyset (cursor = id de la dernière histoire reçue).
+// Base partagée (des centaines d'histoires publiées) : chaque cas est isolé par un
+// marqueur unique par run dans le titre ou par un pseudo unique.
+// ---------------------------------------------------------------------------
+
+interface ListItem {
+  id: number;
+  title: string;
+  slug: string;
+  authorUsername: string | null;
+  graph?: unknown;
+}
+
+interface ListResponse {
+  data: ListItem[];
+  meta: { nextCursor: number | null; total: number };
+}
+
+/** GET /api/story avec query params (encodés). */
+async function list(params: Record<string, string | number> = {}) {
+  const qs = new URLSearchParams(
+    Object.entries(params).map(([k, v]) => [k, String(v)])
+  ).toString();
+  const { res, json } = await request(`/api/story${qs ? `?${qs}` : ""}`, "GET");
+  return { res, json: json as ListResponse };
+}
+
+/** Crée puis publie une histoire ; renvoie la row (id, slug, profileId…). */
+async function publish(
+  author: TestUser,
+  title: string,
+  fields: Record<string, unknown> = {}
+) {
+  const { res, json } = await post("/api/story", { title }, author.cookie);
+  expect(res.status, `POST /api/story « ${title} »`).toBe(201);
+  const slug = json.data.slug as string;
+  const { res: putRes, json: putJson } = await request(
+    `/api/story/${slug}`,
+    "PUT",
+    { status: "published", ...fields },
+    author.cookie
+  );
+  expect(putRes.status, `PUT /api/story/${slug}`).toBe(200);
+  return putJson.data as { id: number; slug: string; profileId: string };
+}
+
 describe("GET /api/story", () => {
-  let publishedSlug: string;
+  // Rate limit création : 10/h/utilisateur → l'auteur crée 9 histoires au maximum ici
+  let author: TestUser;
+  let runId: string;
+  /** Marqueur des 2 histoires de base (1 publiée + 1 brouillon) */
   let unique: string;
+  let publishedSlug: string;
 
   beforeAll(async () => {
-    // Fixture : 1 story publiée (filtreable par titre), 1 draft (doit rester invisible)
-    unique = `listtest_${Date.now()}`;
-    const author = await createTestUser("listauthor");
-    const { res: draftRes, json: draftJson } = await post(
+    runId = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    unique = `listtest_${runId}`;
+    author = await createTestUser("listauthor");
+
+    // Brouillon : ne doit jamais être listé
+    const { res: draftRes } = await post(
       "/api/story",
       { title: `Draft caché ${unique}` },
       author.cookie
     );
     expect(draftRes.status).toBe(201);
-    const draftSlug = draftJson.data.slug as string;
-    void draftSlug; // draft : jamais listé, on garde juste la création
 
-    const { json: pubJson } = await post(
-      "/api/story",
-      { title: `Publiée ${unique}` },
-      author.cookie
+    const published = await publish(author, `Publiée ${unique}`, { category: "romance" });
+    publishedSlug = published.slug;
+  });
+
+  describe("forme de la réponse", () => {
+    it("200 — { data, meta } : la publiée sans le brouillon, total et fin de liste", async () => {
+      const { res, json } = await list({ title: unique });
+      expect(res.status).toBe(200);
+      expect(json.data.map((s) => s.title)).toEqual([`Publiée ${unique}`]);
+      expect(json.meta).toEqual({ nextCursor: null, total: 1 });
+    });
+
+    it("200 — chaque item porte le pseudo de l'auteur (authorUsername)", async () => {
+      const { json } = await list({ title: unique });
+      expect(json.data[0].authorUsername).toBe(author.username);
+    });
+
+    it("200 — les items n'exposent pas le graphe", async () => {
+      const { json } = await list({ title: unique });
+      const item = json.data.find((s) => s.slug === publishedSlug);
+      expect(item).toBeDefined();
+      expect(item!.graph).toBeUndefined();
+    });
+
+    it("200 — recherche sans résultat → data vide, total 0, nextCursor null", async () => {
+      const { res, json } = await list({ title: `zzz-inconnu-${unique}` });
+      expect(res.status).toBe(200);
+      expect(json).toEqual({ data: [], meta: { nextCursor: null, total: 0 } });
+    });
+  });
+
+  describe("filtres", () => {
+    it("200 — titre : sous-chaîne insensible à la casse", async () => {
+      const { json } = await list({ title: `PUBLIÉE ${unique.toUpperCase()}` });
+      expect(json.data.map((s) => s.title)).toEqual([`Publiée ${unique}`]);
+    });
+
+    // Sans échappement, `%` et `_` seraient des jokers LIKE et ces recherches trouveraient « Publiée … »
+    it("200 — titre : `%` et `_` sont pris littéralement", async () => {
+      const percent = await list({ title: `Pub%${unique}` });
+      expect(percent.json.meta.total).toBe(0);
+
+      const underscore = await list({ title: `Publi_e ${unique}` });
+      expect(underscore.json.meta.total).toBe(0);
+    });
+
+    it("200 — catégories, combinées au titre (ET logique)", async () => {
+      const match = await list({ title: unique, categories: "horror,romance" });
+      expect(match.json.data.map((s) => s.title)).toEqual([`Publiée ${unique}`]);
+
+      const noMatch = await list({ title: unique, categories: "horror" });
+      expect(noMatch.json.meta.total).toBe(0);
+    });
+
+    it("400 — catégorie invalide", async () => {
+      const { res } = await list({ categories: "pouet" });
+      expect(res.status).toBe(400);
+    });
+
+    it("200 — author : sous-chaîne du pseudo, insensible à la casse", async () => {
+      // Partie du pseudo unique (sans le préfixe commun aux autres runs), en majuscules
+      const { res, json } = await list({ author: author.username.slice(4).toUpperCase() });
+      expect(res.status).toBe(200);
+      expect(json.meta.total).toBeGreaterThanOrEqual(1);
+      expect(json.data.map((s) => s.title)).toContain(`Publiée ${unique}`);
+      expect(json.data.every((s) => s.authorUsername === author.username)).toBe(true);
+    });
+
+    it("200 — author : `_` pris littéralement", async () => {
+      // « _istauthor_… » ne correspond à aucun pseudo, sauf si `_` est un joker LIKE
+      const { json } = await list({ author: `_${author.username.slice(1)}` });
+      expect(json.meta.total).toBe(0);
+    });
+
+    it("200 — author combiné au titre (ET logique) : exclut le même titre d'un autre auteur", async () => {
+      // Même titre chez deux auteurs : seul le filtre author peut les départager
+      const title = `Commune ${runId}`;
+      const other = await createTestUser("listother");
+      await publish(author, title);
+      await publish(other, title);
+
+      const both = await list({ title });
+      expect(both.json.meta.total).toBe(2);
+
+      const { json } = await list({ author: author.username, title });
+      expect(json.meta.total).toBe(1);
+      expect(json.data).toHaveLength(1);
+      expect(json.data[0].authorUsername).toBe(author.username);
+    });
+
+    it("200 — auteur supprimé : l'histoire reste listée avec authorUsername null", async () => {
+      const orphanAuthor = await createTestUser("listorphan");
+      const title = `Orpheline ${runId}`;
+      const story = await publish(orphanAuthor, title);
+
+      const { res: delRes } = await request(
+        `/api/profile/${story.profileId}`,
+        "DELETE",
+        undefined,
+        orphanAuthor.cookie
+      );
+      expect(delRes.status).toBe(204);
+
+      const { json } = await list({ title });
+      expect(json.data).toHaveLength(1);
+      expect(json.data[0].authorUsername).toBeNull();
+    });
+  });
+
+  describe("pagination (curseur) et tri", () => {
+    it("200 — sans limit : 24 histoires par page", async () => {
+      const { json } = await list();
+      expect(json.data.length).toBe(Math.min(24, json.meta.total));
+    });
+
+    it("200 — limit=50 (maximum) accepté", async () => {
+      const { res, json } = await list({ limit: 50 });
+      expect(res.status).toBe(200);
+      expect(json.data.length).toBe(Math.min(50, json.meta.total));
+    });
+
+    it.each(["limit=0", "limit=51", "limit=abc", "cursor=abc", "cursor=0"])(
+      "400 — %s invalide",
+      async (qs) => {
+        const { res, json } = await request(`/api/story?${qs}`, "GET");
+        expect(res.status).toBe(400);
+        expect(json.status).toBe(400);
+      }
     );
-    publishedSlug = pubJson.data.slug as string;
-    const { res: putRes } = await request(
-      `/api/story/${publishedSlug}`,
-      "PUT",
-      { status: "published", category: "romance" },
-      author.cookie
-    );
-    expect(putRes.status).toBe(200);
-  });
 
-  it("200 — liste sans filtre, contient la publiée sans le draft", async () => {
-    const { res, json } = await request("/api/story", "GET");
-    expect(res.status).toBe(200);
-    expect(Array.isArray(json.data)).toBe(true);
-    const titles: string[] = json.data.map((s: { title: string }) => s.title);
-    expect(titles).toContain(`Publiée ${unique}`);
-    expect(titles).not.toContain(`Draft caché ${unique}`);
-  });
+    it("200 — plus récentes d'abord, pages enchaînées par nextCursor sans doublon", async () => {
+      const marker = `pg_${runId}`;
+      const first = await publish(author, `Page ${marker} n°1`);
+      const second = await publish(author, `Page ${marker} n°2`);
+      const third = await publish(author, `Page ${marker} n°3`);
 
-  it("200 — les items n'exposent pas le graphe", async () => {
-    const { json } = await request(`/api/story?title=${unique}`, "GET");
-    const item = json.data.find(
-      (s: { slug: string }) => s.slug === publishedSlug
-    );
-    expect(item).toBeDefined();
-    expect(item.graph).toBeUndefined();
-  });
+      const page1 = await list({ title: marker, limit: 2 });
+      expect(page1.json.data.map((s) => s.id)).toEqual([third.id, second.id]);
+      expect(page1.json.meta.total).toBe(3);
+      // Contrat : le curseur est l'id de la dernière histoire de la page
+      expect(page1.json.meta.nextCursor).toBe(second.id);
 
-  it("200 — filtre par titre (LIKE)", async () => {
-    const { res, json } = await request(
-      `/api/story?title=${encodeURIComponent(`Publiée ${unique}`)}`,
-      "GET"
-    );
-    expect(res.status).toBe(200);
-    expect(json.data).toHaveLength(1);
-    expect(json.data[0].title).toBe(`Publiée ${unique}`);
-  });
+      const page2 = await list({ title: marker, limit: 2, cursor: page1.json.meta.nextCursor! });
+      expect(page2.json.data.map((s) => s.id)).toEqual([first.id]);
+      // total indépendant du curseur
+      expect(page2.json.meta.total).toBe(3);
+      expect(page2.json.meta.nextCursor).toBeNull();
 
-  it("200 — filtre par catégorie", async () => {
-    const { json } = await request("/api/story?categories=romance", "GET");
-    const titles = json.data.map((s: { title: string }) => s.title);
-    expect(titles).toContain(`Publiée ${unique}`);
-  });
+      // Page pile pleine : pas de curseur vers une page vide
+      const exact = await list({ title: marker, limit: 3 });
+      expect(exact.json.data).toHaveLength(3);
+      expect(exact.json.meta.nextCursor).toBeNull();
+    });
 
-  it("400 — catégorie invalide", async () => {
-    const { res } = await request("/api/story?categories=pouet", "GET");
-    expect(res.status).toBe(400);
-  });
+    it("200 — pagination stable : une histoire publiée entre deux pages n'entraîne ni doublon ni saut", async () => {
+      const marker = `stab_${runId}`;
+      const older = await publish(author, `Stable ${marker} n°1`);
+      const newer = await publish(author, `Stable ${marker} n°2`);
 
-  it("200 — filtre vide sur titre → pas de résultat, pas d'erreur", async () => {
-    const { res, json } = await request(
-      `/api/story?title=${encodeURIComponent(`zzz-inconnu-${unique}`)}`,
-      "GET"
-    );
-    expect(res.status).toBe(200);
-    expect(json.data).toEqual([]);
+      const page1 = await list({ title: marker, limit: 1 });
+      expect(page1.json.data.map((s) => s.id)).toEqual([newer.id]);
+
+      // Publiée après le chargement de la page 1 : n'apparaît pas dans la suite
+      await publish(author, `Stable ${marker} n°3`);
+
+      const page2 = await list({ title: marker, limit: 1, cursor: page1.json.meta.nextCursor! });
+      expect(page2.json.data.map((s) => s.id)).toEqual([older.id]);
+      expect(page2.json.meta.nextCursor).toBeNull();
+    });
   });
 });

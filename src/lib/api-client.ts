@@ -5,20 +5,22 @@
  * (le `detail` de l'API est en anglais et destiné au debug).
  */
 
-export type ApiResult<T> = {
+export type ApiResult<T, M = unknown> = {
     ok: boolean
     /** Statut HTTP ; 0 = erreur réseau (serveur injoignable) */
     status: number
     data?: T
+    /** Métadonnées d'une liste paginée (`{ data, meta }`, ex : GET /api/story) */
+    meta?: M
     detail?: string
     /** Header Retry-After (secondes) sur un 429 */
     retryAfter?: number
 }
 
-export async function api<T = unknown>(
+export async function api<T = unknown, M = unknown>(
     path: string,
     { method = 'GET', body }: { method?: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: unknown } = {}
-): Promise<ApiResult<T>> {
+): Promise<ApiResult<T, M>> {
     let response: Response
     try {
         response = await fetch(`/api${path}`, {
@@ -32,12 +34,13 @@ export async function api<T = unknown>(
     }
 
     const retryAfter = Number(response.headers.get('Retry-After')) || undefined
-    const json = await response.json().catch(() => null) as { data?: T, detail?: string } | null
+    const json = await response.json().catch(() => null) as { data?: T, meta?: M, detail?: string } | null
 
     return {
         ok: response.ok,
         status: response.status,
         data: json?.data,
+        meta: json?.meta,
         detail: json?.detail,
         retryAfter,
     }

@@ -15,7 +15,7 @@ const MOBILE = { width: 390, height: 844 }
 const TABLET = { width: 900, height: 1000 }
 const DESKTOP = { width: 1280, height: 900 }
 
-const PLACEHOLDER = "Titre, @auteur, #tag…"
+const PLACEHOLDER = "Titre, @auteur, :catégorie…"
 
 /** Seuls les éléments réellement affichés (le header peut contenir des variantes masquées par CSS). */
 const visible = (locator: Locator) => locator.filter({ visible: true })

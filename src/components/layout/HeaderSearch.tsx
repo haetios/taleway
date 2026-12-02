@@ -4,10 +4,11 @@ import { useEffect, useRef, useState, type FormEvent, type Ref } from "react"
 import { useRouter } from "next/navigation"
 import { Input } from "@/components/ui/Input"
 import { Kbd } from "@/components/ui/Feedback"
+import { searchHref } from "@/lib/search-query"
 
 /**
  * Formulaire de recherche : Entrée → catalogue filtré (/?q=…).
- * Syntaxe reprise de GET /api/story : "@auteur", "#tag", ":catégorie", titre.
+ * Syntaxe (src/lib/search-query.ts) : "@auteur", ":catégorie", le reste = titre.
  * Utilisé dans la barre (HeaderSearch, avec raccourci) et dans le menu mobile (sans raccourci).
  */
 export function SearchForm(
@@ -26,8 +27,7 @@ export function SearchForm(
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
-        const q = query.trim()
-        router.push(q ? `/?q=${encodeURIComponent(q)}` : '/')
+        router.push(searchHref(query))
         event.currentTarget.querySelector('input')?.blur()
         onSearch?.()
     }
@@ -41,7 +41,7 @@ export function SearchForm(
                 controlSize="sm"
                 icon="search"
                 aria-label="Rechercher une histoire"
-                placeholder="Titre, @auteur, #tag…"
+                placeholder="Titre, @auteur, :catégorie…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur() }}

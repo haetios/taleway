@@ -4,7 +4,7 @@
  * /api/auth/verify est ensuite utilisée par les navigations de la page.
  */
 
-import { expect, type Page } from "@playwright/test"
+import { expect, type APIRequestContext, type Page } from "@playwright/test"
 import { getOtpCode } from "../../helpers/mailpit"
 
 export interface E2EUser {
@@ -14,7 +14,7 @@ export interface E2EUser {
 }
 
 /** Identifiant unique par appel : base réelle partagée entre les runs (Date.now + aléa). */
-function runId(): string {
+export function runId(): string {
     return `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
 }
 
@@ -22,22 +22,33 @@ function runId(): string {
  * Ouvre une session : OTP → verify → (profil si `withProfile`).
  * `withProfile: false` = utilisateur authentifié sans fiche profiles (état « Choisir mon pseudo »).
  */
-export async function login(page: Page, { withProfile = true }: { withProfile?: boolean } = {}): Promise<E2EUser> {
+export async function login(page: Page, options: { withProfile?: boolean } = {}): Promise<E2EUser> {
+    return loginWith(page.request, options)
+}
+
+/**
+ * Même circuit que `login`, sur n'importe quel contexte de requêtes (ex. `playwright.request.newContext()`
+ * dans un `beforeAll`, pour créer des auteurs de fixtures sans page).
+ */
+export async function loginWith(
+    request: APIRequestContext,
+    { withProfile = true }: { withProfile?: boolean } = {},
+): Promise<E2EUser> {
     const id = runId()
     const email = `e2e-${id}@taleway.dev`
     // pseudo : lettres/chiffres/_ , 3+ caractères
     const username = `e2e_${id}`
 
-    const otp = await page.request.post("/api/auth", { data: { email } })
+    const otp = await request.post("/api/auth", { data: { email } })
     expect(otp.ok(), `POST /api/auth → ${otp.status()}`).toBeTruthy()
 
     const token = await getOtpCode(email)
-    const verify = await page.request.post("/api/auth/verify", { data: { email, token } })
+    const verify = await request.post("/api/auth/verify", { data: { email, token } })
     expect(verify.status(), `POST /api/auth/verify pour ${email}`).toBe(200)
 
     if (!withProfile) return { email, username: null }
 
-    const profile = await page.request.post("/api/auth/profile", { data: { username } })
+    const profile = await request.post("/api/auth/profile", { data: { username } })
     expect(profile.status(), `POST /api/auth/profile pour ${email}`).toBe(201)
 
     return { email, username }

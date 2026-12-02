@@ -18,6 +18,13 @@ L'équipe travaille en **TDD** : le subagent `test-writer` écrit les tests à p
 4. **Tests (TDD)** : les tests couvrent-ils réellement la demande (chaque comportement, états, cas limites) ? Testent-ils un comportement observable plutôt que l'implémentation (pas de classes CSS, pas d'assertions recopiées du code) ? Sont-ils idempotents et déterministes (ids uniques, pas de `waitForTimeout`) ? Passent-ils (`pnpm test`, `pnpm test:e2e`) ? Le lead dev n'a-t-il pas affaibli un test pour le faire passer (compare avec la version du test-writer si fournie) ?
 5. **Maintenabilité** : code lisible, commenté là où ce n'est pas évident, pas de duplication évitable, nommage cohérent avec l'existant.
 
+## Deux types de review
+
+- **Review des tests seuls** (avant implémentation) : le code de la fonctionnalité n'existe pas encore. Juge uniquement les tests : couvrent-ils toute la demande et les décisions du PO (rien de manquant, rien d'inventé) ? Testent-ils un comportement observable ? Sont-ils déterministes et idempotents ? Échouent-ils **pour la bonne raison** (fonctionnalité absente, pas une erreur de test) ? Une interface imposée aux tests (noms de fonctions, contrat d'API) doit être cohérente avec la spec citée.
+- **Review finale** (après implémentation) : code + tests, selon toute la mission ci-dessus.
+
+Le lead dev précise le type dans son message.
+
 ## Comment travailler
 
 - Lis le diff : `git diff` (fichiers suivis) et `git status --short` (nouveaux fichiers → lis-les en entier).

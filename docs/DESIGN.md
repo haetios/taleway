@@ -81,7 +81,7 @@ Teintes dérivées (badges, alertes) : `color-mix(in oklab, <ton> X%, transparen
 ### Header (style « Sauge »)
 Sticky, détaché du bord (marge 12 px / 16 px), fond `surface` à 82 % + `backdrop-blur` 12 px, bordure, `rounded-lg`, `shadow-md`, hauteur 60 px, largeur max. 1240 px.
 Gauche : logo + nav (Explorer, Bibliothèque, Studio) — liens 34 px, `rounded-md`, actif = `primary-soft` + `primary-text`.
-Droite : recherche (`Titre, @auteur, #tag…` + `Ctrl K`), notifications, « Se connecter » (secondaire), « Créer une histoire » (primaire).
+Droite : recherche (`Titre, @auteur, :catégorie…` + `Ctrl K`), notifications, « Se connecter » (secondaire), « Créer une histoire » (primaire).
 **Menu mobile** (décidé par le PO le 2026-12-02) : bouton ☰ (fantôme, `sm`) en fin de barre sous 1024 px ; ouvre un panneau sous le header (carte `surface` `rounded-lg` `shadow-lg`, même largeur que la barre).
 | Largeur | Barre | Panneau |
 | --- | --- | --- |
@@ -100,13 +100,23 @@ Variantes : **primaire**, **secondaire** (fond `surface`, bordure `border-strong
 - Textarea avec compteur dans le label (`86 / 280`).
 - **OTP** : 6 cases de 46×52 px, police mono 20 px, séparateur après la 3ᵉ case.
 - Case à cocher et radio 18 px, interrupteur 36×20 px, contrôle segmenté, slider (`accent-color` primaire).
-- Chips de filtre (`rounded-sm`, active = `primary-soft` + bordure primaire), badges (ton à 14 %).
+- Chips de filtre (`rounded-sm`, active = `primary-soft` + bordure primaire ; bouton `aria-pressed`, ou lien `aria-current` quand le filtre est porté par l'URL), badges (ton à 14 %).
 
 ### Feedback & navigation
 Alertes (succès / alerte / danger / info), toast (`shadow-lg`, 360 px), tooltip (fond `foreground`, texte `background`, raccourci en `kbd`), barre de progression 6 px, skeleton animé, onglets (soulignement 2 px `primary-text` + compteur), fil d'Ariane, pagination, modale de confirmation (icône danger, actions à droite).
 
 ### Carte d'histoire
 Carte `surface` `rounded-lg` padding 10 px, couverture 3:4 `rounded-md` (titre en surimpression), badges (genre, Nouveau, Premium), titre 16 px 600, auteur `@pseudo` en lien, méta (lectures, likes, nombre de fins, durée). Survol : `shadow-md` + `-2px`. Grille de 4 colonnes.
+
+### Accueil — catalogue (décidé par le PO le 2026-12-02)
+Pas de hero : `/` affiche directement le catalogue des histoires publiées.
+- **En-tête** : H1 « Explorer », compteur « N histoires » (total des résultats filtrés ; singulier « 1 histoire » ; masqué à 0, l'état vide prend le relais). Recherche active : « Résultats pour « … » » + bouton « Effacer la recherche » (→ `/`).
+- **Recherche** = paramètre d'URL `?q=` (champ du header). Syntaxe, insensible à la casse : `@pseudo` → auteur (sous-chaîne du pseudo) ; `:catégorie` → catégorie (libellé français, avec ou sans accent, ou clé : `:horreur`, `:science-fiction`, `:enquete`/`:enquête`, `:sci_fi`) ; le reste → sous-chaîne du titre. Un `:mot` qui n'est pas une catégorie reste du texte de titre. Pas de `#tag` (pas de tags en base) — placeholder « Titre, @auteur, :catégorie… ».
+- **Chips de catégorie** : « Toutes » + Romance, Horreur, Aventure, Science-fiction, Historique, Enquête, Fantasy. Une seule active (dérivée de `?q=`). Cliquer une chip remplace le jeton `:catégorie` de `?q=` (le reste de la recherche est conservé) ; « Toutes » le retire.
+- **Grille** : 2 colonnes < 768 px, 3 à partir de 768 px, 4 à partir de 1024 px.
+- **Carte** : les cartes forment une liste sémantique (`ul` > `li`, chaque carte = `article`). Toute la carte mène au lecteur `/read/{slug}`. Couverture 3:4 (`coverUrl`, sinon visuel de secours neutre : fond `surface-2`, icône livre, titre), badge de catégorie (libellé français, absent si pas de catégorie), titre, « par @pseudo » (lien vers `/?q=@pseudo` ; ligne absente si l'auteur a été supprimé).
+- **Scroll infini** : 24 histoires par page ; la page suivante se charge automatiquement à l'approche du bas de la grille. Le bouton « Charger plus » (même action) reste disponible pour le clavier ; squelettes pendant le chargement (liste marquée `aria-busy="true"` le temps du chargement) ; plus de bouton en fin de liste. Échec : message + « Réessayer ».
+- **États vides** : avec recherche → « Aucune histoire ne correspond à ta recherche. » + « Effacer la recherche » (il remplace celui de l'en-tête, masqué à 0) ; sans recherche → « Aucune histoire publiée pour le moment. »
 
 ### Page standard (profil & paramètres)
 Fil d'Ariane, sous-navigation à gauche (220 px, élément actif en `surface-2`), cartes de formulaire avec en-tête (titre + description), corps, pied `surface-2` (Annuler / Enregistrer). Zone de danger séparée : bordure `danger` à 45 %.
@@ -153,7 +163,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 ## 7. Pages prioritaires (ordre du TODO)
 
 1. ~~Connexion/inscription~~ — fait (`/auth`, `src/components/auth/AuthFlow.tsx` : e-mail → code → pseudo, OAuth, erreurs `?error=`)
-2. Accueil — CTA + romans
+2. Accueil — catalogue (sans hero, décision PO)
 3. Profil & paramètres
 4. Studio (xyflow + panneau)
 5. Lecteur de romans + mode debug
@@ -163,6 +173,6 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - **Mode sombre** : non défini (studio et/ou lecture de nuit).
 - **Logo** : la plume du lab est provisoire.
 - **Tutoiement / vouvoiement** : la page de connexion tutoie (y compris messages d'erreur et toasts), le lab vouvoie.
-- **Couvertures par défaut** : couleurs/dégradés par genre quand l'auteur n'a pas fourni d'image.
+- ~~**Couvertures par défaut**~~ — tranché : couverture obligatoire pour publier (règle à appliquer avec le studio) ; visuel de secours neutre pour les histoires publiées sans image.
 - **Zoom initial du graphe** : en gauche → droite, le cadrage initial est assez dézoomé (~0,7) ; à régler dans le vrai studio.
 - **Thèmes de lecture par histoire** (roadmap « personnalisation ») : quels tokens l'auteur pourra surcharger.

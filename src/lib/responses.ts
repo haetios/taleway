@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 
-export function s200(data?: unknown) {
-    return NextResponse.json({
-        data
-    }, {
+/** 200 `{ data }`, ou `{ data, meta }` pour une liste paginée (ex : GET /api/story). */
+export function s200(data?: unknown, meta?: Record<string, unknown>) {
+    return NextResponse.json(meta === undefined ? { data } : { data, meta }, {
         status: 200
     })
 }
