@@ -1,3 +1,4 @@
+import Link from "next/link"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { cn } from "@/lib/cn"
 import { Kbd } from "./Feedback"
@@ -45,27 +46,35 @@ export function Menu({ children, className, label }: { children: ReactNode, clas
     )
 }
 
-/** Élément de menu : icône, libellé, méta à droite (raccourci, #id), coche si `selected`. */
+/**
+ * Élément de menu : icône, libellé, méta à droite (raccourci, #id), coche si `selected`.
+ * Avec `href` : lien (navigation) au lieu d'un bouton.
+ */
 export function MenuItem(
-    { icon, meta, selected = false, danger = false, className, children, ...props }:
-    ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName, meta?: ReactNode, selected?: boolean, danger?: boolean }
+    { icon, meta, selected = false, danger = false, href, className, children, ...props }:
+    ButtonHTMLAttributes<HTMLButtonElement> & { icon?: IconName, meta?: ReactNode, selected?: boolean, danger?: boolean, href?: string }
 ) {
-    return (
-        <button
-            type="button"
-            role="menuitem"
-            aria-current={selected || undefined}
-            {...props}
-            className={cn(
-                'flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.75 text-left text-sm transition-colors duration-150 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none',
-                selected && 'font-semibold text-primary-text',
-                danger && 'text-danger hover:bg-danger/10',
-                className,
-            )}
-        >
+    const classes = cn(
+        'flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.75 text-left text-sm transition-colors duration-150 focus-visible:outline-none',
+        danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'hover:bg-hover focus-visible:bg-hover',
+        selected && 'font-semibold text-primary-text',
+        className,
+    )
+    const content = (
+        <>
             {(selected || icon) && <Icon name={selected ? 'check' : icon!} />}
             <span className="flex-1">{children}</span>
             {meta && <span className="ml-auto font-mono text-xs text-muted">{meta}</span>}
+        </>
+    )
+
+    if (href) {
+        return <Link href={href} role="menuitem" aria-current={selected || undefined} className={classes}>{content}</Link>
+    }
+
+    return (
+        <button type="button" role="menuitem" aria-current={selected || undefined} {...props} className={classes}>
+            {content}
         </button>
     )
 }

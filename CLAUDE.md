@@ -27,6 +27,7 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 - Validation : règles dans `src/validations/rules/` (atomiques, réutilisées), schemas composites dans `src/validations/schemas/`. Mono-champ → cast étroit inline + règle atomique (`(body as { x?: string }).x`) ; multi-champs → schema composite dans `schemas/`.
 - **Composants UI** : `src/components/ui/` (exports nommés, vitrine `/lab/ui`). Classes via `cn()` (`src/lib/cn.ts`), teintes sémantiques via `toneStyle(tone)` + `var(--tone)`. Icônes : `<Icon name>` typé (SVG embarqués, pas d'`@iconify/react` → pas d'appel réseau) ; nouvelle icône = `scripts/gen-icons.ts` + `pnpm icons:gen`. Contrôles de formulaire dans `<Field label hint error>` (id/aria reliés par contexte). `'use client'` uniquement si hook/contexte (Field, Input, OtpInput, Modal, Toast) ; `useToast()` dispo partout (`ToastProvider` dans le layout racine).
 - **Appels API côté front** : `api(path, { method, body })` (`src/lib/api-client.ts`) — ne lève jamais, renvoie `{ ok, status, data, detail, retryAfter }`. Messages utilisateur en français choisis selon `status` (le `detail` de l'API est en anglais, pour le debug) ; validation client = mêmes règles zod (`src/validations/rules/`). Navigation vers une route handler qui redirige (OAuth) = `window.location.assign(new URL(...))`, pas le routeur client.
+- **Session côté affichage** : `getCurrentUser()` (`src/lib/session.ts`) → `{ id, username | null }` ou null, à appeler dans un Server Component sous `<Suspense>` (cacheComponents). Après login/logout côté client : `router.refresh()` pour re-rendre le header.
 - **`graphRule` = `z.json()` volontairement permissif** : le format du graphe sera défini par **xyflow (ReactFlow)** dans les pages "studio" — pas avant. Ne pas durcir la validation tant que le studio n'est pas créé.
 
 ## Erreurs rencontrées & fixes (ne pas reproduire)
@@ -57,6 +58,8 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 23. **Tailwind : deux utilitaires concurrents dans un même `className` (pas de tailwind-merge)** → l'ordre de la feuille générée gagne, pas l'ordre des classes (`border-transparent` écrasait `border-border-strong`, `w-full` écrasait `w-11.5`). Fix : jamais deux classes du même rôle dans un composant — chaque variante/taille fournit la sienne (`controlClasses(invalid, null)` quand l'appelant fixe les dimensions).
 
 24. **Effet de montage qui consomme l'URL (`?error=` + `history.replaceState`) rejoué par StrictMode (dev)** → 2ᵉ passage sans le paramètre, l'état est écrasé (alerte OAuth disparue). Fix : lire la valeur une seule fois dans un `useRef`, l'effet devient idempotent.
+
+25. **supabase-js en prérendu → "unstable value `Date.now()`"** (header, route `/`) : même sous `<Suspense>`, le prefetch runtime (`partialPrefetching`) fournit les cookies mais interdit l'heure. Fix : `await connection()` avant toute lecture de session (`getCurrentUser`). Idem `new Date()` dans un composant prérendu → `'use cache'` + `cacheLife` (année du footer).
 
 ## Entretien de ce fichier (rôle de l'agent)
 

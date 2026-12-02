@@ -10,10 +10,10 @@ import { Card } from "@/components/ui/Card"
 import { Divider } from "@/components/ui/Divider"
 import { Alert, Skeleton } from "@/components/ui/Feedback"
 import { Field } from "@/components/ui/Field"
-import { Icon } from "@/components/ui/Icon"
 import { Input } from "@/components/ui/Input"
 import { OtpInput } from "@/components/ui/OtpInput"
 import { useToast } from "@/components/ui/Toast"
+import { LogoMark } from "@/components/layout/Logo"
 
 /**
  * Parcours de connexion / inscription (docs/DESIGN.md §5 « Connexion / inscription ») :
@@ -217,7 +217,7 @@ export function AuthFlow() {
 
                 {step === 'email' && (
                     <>
-                        <LogoMark />
+                        <LogoMark className="mb-4.5" />
                         <Heading
                             title={<>Prépare-toi pour <span className="text-primary-text">l’aventure</span></>}
                             description="Connecte-toi ou crée ton compte, sans mot de passe."
@@ -286,7 +286,7 @@ export function AuthFlow() {
 
                 {step === 'profile' && (
                     <>
-                        <LogoMark />
+                        <LogoMark className="mb-4.5" />
                         <Heading
                             title="Choisis ton pseudo"
                             description="C’est ton nom de lecteur et d’auteur sur Taleway. Tu pourras le changer plus tard."
@@ -312,14 +312,6 @@ export function AuthFlow() {
                 )}
             </Card>
         </div>
-    )
-}
-
-function LogoMark() {
-    return (
-        <span className="mb-4.5 grid size-7 place-items-center rounded-md bg-primary text-on-primary">
-            <Icon name="feather" />
-        </span>
     )
 }
 

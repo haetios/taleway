@@ -137,8 +137,8 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - [x] Aligner `Button`, `Input`, `Divider` existants sur cette spec (variantes, tailles, `h-control`, `rounded-md`, `text-on-primary`)
 - [x] Select, Textarea, OTP, Checkbox/Radio/Switch, Chips, Badges (+ `Field`, `Segmented`, `ButtonGroup`)
 - [x] Alert, Toast, Tooltip, Modal, Tabs, Breadcrumbs, Pagination (+ `Card`, `Menu`, `Progress`, `Skeleton`, `Avatar`, `Kbd`, `Spinner`)
-- [ ] Menu déroulant interactif (ouverture, positionnement, filtre, clavier) — `Menu`/`MenuItem` sont présentationnels
-- [ ] Header flottant + Footer
+- [x] Menu déroulant interactif `Dropdown` (clic extérieur, Échap/Tab, flèches) — reste : filtre + action « Créer… » pour le studio
+- [x] Header flottant + Footer (`src/components/layout/`) — reste : menu mobile (nav masquée < 768 px, recherche < 1024 px), notifications (pas d'API)
 - [ ] Carte d'histoire
 - [ ] Studio : nœud, arête « choix », barre d'outils, panneau + rail
 - [ ] Lecteur + panneau debug
