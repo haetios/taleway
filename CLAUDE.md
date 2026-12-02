@@ -85,6 +85,8 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 
 26. **Fonction exportée d'un module `'use client'` appelée depuis un Server Component** → 500 « Attempted to call X() from the server but X is on the client » (seulement dans l'état qui rend ce composant serveur : ici menu mobile connecté). Fix : helpers partagés serveur/client dans un module neutre (ex. `nav-link-classes.ts`), jamais dans un fichier `'use client'`.
 
+27. **Dev : « Could not validate `instant` » sur `/` et `/auth`** (« This segment was dropped from rendering » ou « a Client Component in a parent segment prevented the page from rendering »), même avec un root layout vidé = état corrompu d'un `next dev` lancé depuis des heures (bascule après une recompilation de 15 s, puis ~92 % des `GET /` en erreur ; déclencheur non reproduit). Serveur relancé : 100 % des validations passent (41/41 pendant `pnpm test:e2e`), code inchangé. Fix : redémarrer `pnpm dev` (sinon `rm -rf .next`) avant de chercher dans le code ; diagnostic : `NEXT_PRIVATE_DEBUG_VALIDATION=1 pnpm dev` (✅/❌ par profondeur de navigation). Ne pas masquer par `export const instant = false`.
+
 ## Entretien de ce fichier (rôle de l'agent)
 
 - **Mise à jour immédiate** : dès qu'une erreur nouvelle est rencontrée et résolue (cause racine + fix en une ligne), l'agent l'ajoute à "Erreurs rencontrées & fixes" — pas le développeur.
