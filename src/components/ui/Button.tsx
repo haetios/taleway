@@ -125,7 +125,7 @@ export function ButtonGroup({ children, className, label }: { children: ReactNod
             role="group"
             aria-label={label}
             className={cn(
-                'inline-flex [&>*]:rounded-none [&>*:first-child]:rounded-l-md [&>*:last-child]:rounded-r-md [&>*+*]:-ml-px',
+                'inline-flex *:rounded-none [&>*:first-child]:rounded-l-md [&>*:last-child]:rounded-r-md [&>*+*]:-ml-px',
                 className,
             )}
         >
