@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
+import { detachStory } from "../helpers/db";
 
 let user: TestUser;
 
@@ -218,22 +219,38 @@ describe("GET /api/story", () => {
       expect(json.data[0].authorUsername).toBe(author.username);
     });
 
-    it("200 — auteur supprimé : l'histoire reste listée avec authorUsername null", async () => {
+    it("200 — histoire sans auteur (profile_id null) : toujours listée, authorUsername null", async () => {
+      // Données antérieures au 2026-12-02 (l'API ne produit plus cet état) : préparé en SQL.
+      // Garde-fou contre une jointure interne sur profiles qui ferait disparaître ces histoires.
+      // Auteur dédié : le quota de création (10/h) de `author` est déjà presque épuisé par ce describe
       const orphanAuthor = await createTestUser("listorphan");
-      const title = `Orpheline ${runId}`;
+      const title = `Sans auteur ${runId}`;
       const story = await publish(orphanAuthor, title);
+      await detachStory(story.id);
+
+      const { json } = await list({ title });
+      expect(json.meta.total).toBe(1);
+      expect(json.data).toHaveLength(1);
+      expect(json.data[0].authorUsername).toBeNull();
+    });
+
+    it("200 — auteur supprimé : ses histoires disparaissent du catalogue", async () => {
+      // Décision PO 2026-12-02 : supprimer son compte supprime toutes ses histoires
+      const goneAuthor = await createTestUser("listgone");
+      const title = `Partie avec son auteur ${runId}`;
+      const story = await publish(goneAuthor, title);
+      expect((await list({ title })).json.meta.total).toBe(1);
 
       const { res: delRes } = await request(
         `/api/profile/${story.profileId}`,
         "DELETE",
         undefined,
-        orphanAuthor.cookie
+        goneAuthor.cookie
       );
       expect(delRes.status).toBe(204);
 
       const { json } = await list({ title });
-      expect(json.data).toHaveLength(1);
-      expect(json.data[0].authorUsername).toBeNull();
+      expect(json).toEqual({ data: [], meta: { nextCursor: null, total: 0 } });
     });
   });
 

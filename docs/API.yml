@@ -339,6 +339,148 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/profile/settings:
+    get:
+      summary: Lire ses paramètres (page /settings)
+      tags: [Profile]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Paramètres du compte connecté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Modifier son pseudo et/ou sa bio
+      description: |
+        Au moins un champ. L'email ne se modifie pas ici (champ inconnu → 400) :
+        voir POST /api/profile/email. Renvoyer son propre pseudo inchangé n'est
+        pas un conflit (204). `bio: ""` efface la bio (GET renvoie alors `bio: null`).
+      tags: [Profile]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdateRequest'
+      responses:
+        '204':
+          description: Enregistré
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Pseudo déjà pris par un autre compte
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/profile/email:
+    post:
+      summary: Demander un changement d'email (double confirmation)
+      description: |
+        Envoie un code à 6 chiffres à l'adresse actuelle ET un à la nouvelle
+        (`double_confirm_changes` Supabase). L'adresse ne change qu'une fois les
+        deux codes validés (POST /api/profile/email/verify). Rappeler cette route
+        renvoie de nouveaux codes (les précédents sont invalidés).
+      tags: [Profile]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Codes envoyés, changement en attente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EmailChangeStatus'
+        '400':
+          description: Adresse invalide, ou identique à l'adresse actuelle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Adresse déjà utilisée par un autre compte
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/profile/email/verify:
+    post:
+      summary: Valider un des deux codes du changement d'email
+      description: |
+        `email` = l'adresse qui a reçu le code (actuelle ou nouvelle), dans
+        n'importe quel ordre. Premier code accepté → `pendingEmail` toujours
+        renseigné ; second → l'adresse est changée (`email` = nouvelle,
+        `pendingEmail` null). Statuts GoTrue relayés : 403 code invalide/expiré,
+        429 rate limit.
+      tags: [Profile]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          description: Code accepté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EmailChangeStatus'
+        '400':
+          description: Format invalide, aucun changement en attente, ou adresse ni actuelle ni en attente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AuthError'
+        '429':
+          $ref: '#/components/responses/AuthError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/profile/{id}:
     parameters:
       - $ref: '#/components/parameters/ProfileIdParam'
@@ -363,9 +505,12 @@ paths:
       description: |
         Auto-suppression uniquement : l'id du chemin doit être celui de
         l'utilisateur authentifié (sinon 403). Supprime le compte GoTrue,
-        la fiche profil, les bookmarks (cascade FK) et détache les histoires
-        (profile_id → NULL, elles restent en ligne). Les sessions de tous les
-        appareils sont invalidées. Irréversible.
+        la fiche profil, ses bookmarks et TOUTES ses histoires (brouillons,
+        publiées, archivées), avec les bookmarks des lecteurs sur ces
+        histoires (décision PO 2026-12-02 ; la règle des histoires payantes
+        viendra avec la monétisation, cf. DESIGN.md §8). Les sessions de tous
+        les appareils sont invalidées et la réponse efface le cookie de
+        session. Irréversible.
       tags: [Profile]
       security:
         - cookieAuth: []
@@ -556,6 +701,50 @@ components:
         token:
           type: string
           pattern: '^\d{6}$'
+
+    Settings:
+      type: object
+      required: [email, pendingEmail, username, bio]
+      properties:
+        email:
+          type: string
+          format: email
+        pendingEmail:
+          type: [string, 'null']
+          format: email
+          description: Nouvelle adresse en attente de confirmation (null si aucun changement en cours)
+        username:
+          type: string
+        bio:
+          type: [string, 'null']
+
+    SettingsUpdateRequest:
+      type: object
+      description: Au moins un champ (sinon 400). Tout autre champ (dont `email`) → 400.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 255
+          pattern: '^[0-9a-zA-Z_]+$'
+        bio:
+          type: string
+          maxLength: 255
+
+    EmailChangeStatus:
+      type: object
+      required: [email, pendingEmail]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Adresse actuelle du compte
+        pendingEmail:
+          type: [string, 'null']
+          format: email
+          description: Nouvelle adresse en attente (null une fois les deux codes validés)
 
     UsernameRequest:
       type: object

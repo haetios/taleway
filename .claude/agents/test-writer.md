@@ -2,7 +2,7 @@
 name: test-writer
 description: Testeur de l'équipe Taleway (TDD). À lancer par le lead dev AVANT d'implémenter : écrit les tests (vitest pour l'API, Playwright pour le front) à partir de la demande du PO, sans regarder l'implémentation en cours. N'écrit que dans tests/.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: opus
+model: sonnet
 effort: high
 ---
 

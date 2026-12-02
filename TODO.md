@@ -44,8 +44,8 @@
 
 ### Front-end
 
-- [ ] Préparer composants (boutons, champs, etc...)
-- [ ] Ajouter une page de connexion/inscription fonctionnelle pour :
+- [X] Préparer composants (boutons, champs, etc...)
+- [X] Ajouter une page de connexion/inscription fonctionnelle pour :
 
   - synchro entre plusieurs appareil
   - sauvegarde bookmark permanent
@@ -53,8 +53,8 @@
   - lecture de livres payants (extrait gratuit)
   - ajout de réaction (like, commentaire, follow)
 - [ ] Migrer le corps du site (xyflow + panneau + debug mode + lecteur -> mode composant)
-- [ ] Ajouter page d'accueil avec CTO et romans
-- [ ] Ajouter page de profil et de paramètres
+- [X] Ajouter page d'accueil avec CTO et romans
+- [~] Ajouter page de profil et de paramètres
 - [ ] Ajouter 3 romans interactifs fonctionnels (enquête, romance, horreur)
 - [ ] Mentions légales + politique de confidentialité + CGU claires
 - [ ] Créer les apps OAuth : [Discord](https://discord.com/developers/applications) + [Google](https://console.cloud.google.com/apis/credentials)

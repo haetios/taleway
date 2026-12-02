@@ -8,7 +8,12 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, sessionCookie, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
-import { insertBookmark, getUserIdByEmail } from "../helpers/db";
+import {
+  countBookmarksOfProfile,
+  countBookmarksOnStories,
+  existingStoryIds,
+  getUserIdByEmail,
+} from "../helpers/db";
 import { getOtpCode } from "../helpers/mailpit";
 
 /** Récupère le profileId d'un user via une story qu'il possède (PUT renvoie la row). */
@@ -18,6 +23,29 @@ async function getProfileIdViaStory(user: TestUser): Promise<string> {
   const { res, json: storyJson } = await request(`/api/story/${slug}`, "PUT", { blurb: "support" }, user.cookie);
   expect(res.status).toBe(200);
   return storyJson.data.profileId as string;
+}
+
+/** Crée une histoire puis lui applique `fields` ; renvoie la row (id, slug, profileId). */
+async function createStoryAs(user: TestUser, title: string, fields: Record<string, unknown>) {
+  const { res, json } = await post("/api/story", { title }, user.cookie);
+  expect(res.status, `POST /api/story « ${title} »`).toBe(201);
+  const slug = json.data.slug as string;
+  const { res: putRes, json: putJson } = await request(`/api/story/${slug}`, "PUT", fields, user.cookie);
+  expect(putRes.status, `PUT /api/story/${slug}`).toBe(200);
+  return putJson.data as { id: number; slug: string; profileId: string };
+}
+
+/** Set-Cookie qui efface le cookie : valeur vide, Max-Age=0 ou date d'expiration passée. */
+function isClearedCookie(setCookie: string): boolean {
+  const [pair, ...attributes] = setCookie.split(";").map((part) => part.trim());
+  const value = pair.slice(pair.indexOf("=") + 1);
+  if (value === "") return true;
+  return attributes.some((attr) => {
+    const [key, val = ""] = attr.split("=");
+    if (key.toLowerCase() === "max-age") return Number(val) <= 0;
+    if (key.toLowerCase() === "expires") return new Date(val).getTime() <= Date.now();
+    return false;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -89,21 +117,35 @@ describe("DELETE /api/profile/[id]", () => {
     expect(check.status).toBe(200);
   });
 
-  it("204 — auto-suppression : profil, sessions et dépendances nettoyés", async () => {
-    // Fixtures : une story (détachée, pas supprimée) + un bookmark (cascade)
-    const victimId = await getProfileIdViaStory(victim);
-    const { json: storyJson } = await post(
-      "/api/story",
-      { title: `Survivante ${victim.username} ${Date.now()}` },
-      victim.cookie
-    );
-    const slug = storyJson.data.slug as string;
-    await request(`/api/story/${slug}`, "PUT", { status: "published" }, victim.cookie);
-    const { json: fullStory } = await request(`/api/story/${slug}`, "GET");
-    await insertBookmark(victimId, fullStory.data.id as number, "node-1");
+  it("204 — auto-suppression : profil, session, toutes ses histoires et les marque-pages liés supprimés", async () => {
+    // Décision PO 2026-12-02 : tant que le payant n'existe pas, TOUTES les histoires de
+    // l'utilisateur (publiées, brouillons, archivées) partent avec son compte, ainsi que
+    // ses marque-pages et ceux des lecteurs sur ses histoires.
+    const reader = await createTestUser("delreader");
+    const marker = `del_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+    const published = await createStoryAs(victim, `Publiée ${marker}`, { status: "published" });
+    const draft = await createStoryAs(victim, `Brouillon ${marker}`, { blurb: "brouillon" });
+    const archived = await createStoryAs(victim, `Archivée ${marker}`, { status: "published" });
+    const { res: archRes } = await request(`/api/story/${archived.slug}`, "DELETE", undefined, victim.cookie);
+    expect(archRes.status).toBe(204);
+    const readerStory = await createStoryAs(reader, `Du lecteur ${marker}`, { status: "published" });
+    const victimId = published.profileId;
+
+    // Marque-page d'un lecteur sur une histoire de victim, et de victim sur celle du lecteur
+    const { res: bm1 } = await post("/api/bookmark", { slug: published.slug, nodeId: "node-1", variables: {} }, reader.cookie);
+    expect(bm1.status).toBe(200);
+    const { res: bm2 } = await post("/api/bookmark", { slug: readerStory.slug, nodeId: "node-1", variables: {} }, victim.cookie);
+    expect(bm2.status).toBe(200);
 
     const { res } = await request(`/api/profile/${victimId}`, "DELETE", undefined, victim.cookie);
     expect(res.status).toBe(204);
+
+    // La réponse efface le cookie de session (le navigateur est déconnecté aussitôt)
+    const cleared = res.headers
+      .getSetCookie()
+      .filter((c) => c.startsWith("sb-") && isClearedCookie(c));
+    expect(cleared.length, `set-cookie reçus : ${JSON.stringify(res.headers.getSetCookie())}`).toBeGreaterThan(0);
 
     // Le profil n'existe plus
     const { res: gone } = await request(`/api/profile/${victimId}`, "GET");
@@ -113,10 +155,20 @@ describe("DELETE /api/profile/[id]", () => {
     const { res: session } = await request("/api/profile/settings", "GET", undefined, victim.cookie);
     expect(session.status).toBe(401);
 
-    // La story survit, détachée (profile_id → NULL) et reste publiée
-    const { res: storyRes, json: storyAfter } = await request(`/api/story/${slug}`, "GET");
-    expect(storyRes.status).toBe(200);
-    expect(storyAfter.data.profileId).toBeNull();
+    // L'histoire publiée n'est plus lisible
+    const { res: storyRes } = await request(`/api/story/${published.slug}`, "GET");
+    expect(storyRes.status).toBe(404);
+
+    // Publiée, brouillon et archivée : entièrement supprimées (pas seulement masquées)
+    expect(await existingStoryIds([published.id, draft.id, archived.id])).toEqual([]);
+    // Marque-pages : ceux des lecteurs sur ses histoires et les siens
+    expect(await countBookmarksOnStories([published.id, draft.id, archived.id])).toBe(0);
+    expect(await countBookmarksOfProfile(victimId)).toBe(0);
+
+    // Pas de dommage collatéral : l'histoire du lecteur reste en ligne
+    expect(await existingStoryIds([readerStory.id])).toEqual([readerStory.id]);
+    const { res: readerStoryRes } = await request(`/api/story/${readerStory.slug}`, "GET");
+    expect(readerStoryRes.status).toBe(200);
   });
 
   it("404 — user auth sans fiche profil (état #11 : GoTrue tué, 404 renvoyé)", async () => {

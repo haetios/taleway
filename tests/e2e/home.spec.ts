@@ -12,7 +12,8 @@
 
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { runId } from "./helpers/auth"
-import { COVER_DATA_URL, createAuthor, createStory, deleteAuthor, type Author, type CreatedStory } from "./helpers/stories"
+import { detachStory } from "../helpers/db"
+import { COVER_DATA_URL, createAuthor, createStory, type Author, type CreatedStory } from "./helpers/stories"
 
 const CATEGORY_LABELS = ["Romance", "Horreur", "Aventure", "Science-fiction", "Historique", "Enquête", "Fantasy"]
 
@@ -279,13 +280,14 @@ test.describe("Accueil — catalogue", () => {
     })
 })
 
-// Auteur supprimé : l'histoire reste publiée, détachée (profile_id → null)
-test.describe("Accueil — histoire d'un auteur supprimé", () => {
+// Histoire sans auteur (profile_id → null) : données antérieures au 2026-12-02. Depuis, supprimer son
+// compte supprime ses histoires (couvert par settings.spec.ts) ; l'état orphelin est préparé en SQL.
+test.describe("Accueil — histoire sans auteur", () => {
     test("la carte reste affichée, sans ligne « par @pseudo »", async ({ page, playwright }, testInfo) => {
         const orphan = await createAuthor(playwright, testInfo)
         const story = await createStory(orphan, `${marker("orph")} Orpheline`)
-        await deleteAuthor(orphan, story.profileId)
         await orphan.api.dispose()
+        await detachStory(story.id)
 
         await page.goto(home(story.title))
 

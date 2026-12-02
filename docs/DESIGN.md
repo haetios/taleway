@@ -121,6 +121,18 @@ Pas de hero : `/` affiche directement le catalogue des histoires publiées.
 ### Page standard (profil & paramètres)
 Fil d'Ariane, sous-navigation à gauche (220 px, élément actif en `surface-2`), cartes de formulaire avec en-tête (titre + description), corps, pied `surface-2` (Annuler / Enregistrer). Zone de danger séparée : bordure `danger` à 45 %.
 
+### Paramètres — `/settings` (décidé par le PO le 2026-12-02)
+Gabarit « Page standard » ci-dessus. Tutoiement, comme la connexion.
+- **Accès** : réservé aux connectés avec pseudo. Déconnecté ou session sans pseudo → redirection `/auth`.
+- **En-tête** : fil d'Ariane « Accueil › Paramètres », H1 « Paramètres ».
+- **Sous-navigation** (≥ 768 px : colonne gauche 220 px, collante ; < 768 px : ligne de liens au-dessus des cartes) : « Profil » (`#profil`), « Adresse e-mail » (`#email`), « Zone de danger » (`#suppression`). Liens d'ancre sur une seule page ; lien actif (`surface-2`, `aria-current`) = ancre de l'URL, « Profil » par défaut.
+- **Carte « Profil »** (« Visible sur ta page auteur. ») : « Pseudo » (préfixe `@`, aide « 3 caractères minimum : lettres, chiffres et _ ») et « Bio » (facultative, compteur « n / 255 » dans le label). Pied : « Annuler » (rétablit les valeurs enregistrées) et « Enregistrer », désactivés tant que rien n'a changé. Succès → toast « Profil enregistré. » et header à jour. Erreurs sous le champ : règles du pseudo (validation client, mêmes règles que l'API), pseudo pris → « Ce pseudo est déjà pris. ». Trop de tentatives (429) → « Trop de tentatives. Réessaie dans N s. ».
+- **Carte « Adresse e-mail »** (« Tu te connectes avec un code envoyé à cette adresse. ») : adresse actuelle + « Modifier ».
+  - Étape 1 : « Nouvelle adresse » + « Envoyer les codes » / « Annuler ». Erreurs sous le champ : adresse invalide, même adresse → « C'est déjà ton adresse. », adresse prise → « Cette adresse est déjà utilisée par un autre compte. ».
+  - Étape 2 (double confirmation) : « Un code a été envoyé à chacune des deux adresses. » Deux champs code : « Code reçu sur {adresse actuelle} » et « Code reçu sur {nouvelle adresse} », bouton « Confirmer ». Un code accepté est marqué validé et n'est plus redemandé ; code faux ou expiré → « Code invalide ou expiré. » sous le champ concerné. « Renvoyer les codes » (même adresse) : compte à rebours de 30 s comme la connexion (« Renvoyer les codes (dans N s) »), actif à la fin du décompte (décision PO). « Annuler » masque seulement l'étape (retour à l'adresse actuelle + « Modifier ») : rien n'est annulé côté serveur, le changement en attente expire seul au bout d'1 h (décision PO).
+  - Succès → toast « Adresse e-mail modifiée. », la carte affiche la nouvelle adresse. Changement en attente au chargement → étape 2 directement.
+- **Zone de danger** (bordure `danger` à 45 %) : « Supprimer mon compte » — « Ton compte, ton profil et toutes tes histoires (publiées et brouillons) sont supprimés définitivement. » Bouton danger → modale « Supprimer ton compte ? », champ « Tape ton pseudo pour confirmer » ; « Supprimer définitivement » actif seulement si le pseudo saisi est exact. Succès → session fermée, retour à `/`, toast « Ton compte a été supprimé. ». Erreur → la modale reste ouverte avec un message d'erreur.
+
 ### Connexion / inscription
 Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, séparateur « ou par e-mail », champ e-mail + « Recevoir mon code ». Étape 2 : « Changer d'e-mail », OTP 6 cases, délai d'expiration, renvoi du code avec compte à rebours.
 
@@ -163,12 +175,14 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 ## 7. Pages prioritaires (ordre du TODO)
 
 1. ~~Connexion/inscription~~ — fait (`/auth`, `src/components/auth/AuthFlow.tsx` : e-mail → code → pseudo, OAuth, erreurs `?error=`)
-2. Accueil — catalogue (sans hero, décision PO)
-3. Profil & paramètres
+2. ~~Accueil — catalogue~~ — fait (`/`, sans hero)
+3. Profil & paramètres : `/settings` (en cours), puis page auteur publique `/@pseudo` (bio, nombre d'histoires, « Membre depuis », « Modifier mon profil » sur sa propre page, lien « Mon profil » dans le menu du compte ; les liens « par @pseudo » des cartes y mèneront)
 4. Studio (xyflow + panneau)
 5. Lecteur de romans + mode debug
 
 ## 8. À trancher
+
+- **Suppression de compte et histoires payantes** (décidé par le PO le 2026-12-02, à appliquer avec la monétisation) : les histoires payantes publiées sont anonymisées puis archivées, seuls leurs acheteurs y gardent accès ; les gratuites sont entièrement supprimées (marque-pages compris). Tant que le payant n'existe pas, toutes les histoires de l'utilisateur sont supprimées avec son compte.
 
 - **Mode sombre** : non défini (studio et/ou lecture de nuit).
 - **Logo** : la plume du lab est provisoire.

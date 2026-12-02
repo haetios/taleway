@@ -53,9 +53,3 @@ export async function createStory(
 
     return { id: row.id, slug, title, profileId: row.profileId }
 }
-
-/** Supprime le profil de l'auteur (ses histoires restent publiées, détachées). */
-export async function deleteAuthor(author: Author, profileId: string): Promise<void> {
-    const res = await author.api.delete(`/api/profile/${profileId}`)
-    expect(res.status(), `DELETE /api/profile/${profileId}`).toBe(204)
-}
