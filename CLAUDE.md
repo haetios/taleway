@@ -2,9 +2,43 @@
 
 ## Contexte projet
 
-Plateforme de **romans interactifs** (histoires à choix multiples, graphe de nœuds). Stack : **Next.js 16 (App Router) + Drizzle ORM v1.0-rc + Supabase (auth + local dev) + PostgreSQL + Tailwind v4 + vitest**. Style visuel : **défini dans `docs/DESIGN.md`** (tokens dans `src/app/globals.css`, référence visuelle `/lab/taleway`) — utiliser les tokens Tailwind (`bg-surface`, `text-muted`, `rounded-md`, `h-control`…), jamais de couleurs en dur. Design-first : `DB.dbml` (schéma BDD), `docs/API.yml` (contrat OpenAPI). Workflow : **TDD** — tests écrits AVANT le code par le subagent `test-writer` (vitest pour l'API, Playwright pour le front), puis `pnpm test` / `pnpm test:e2e` doivent être verts (voir « Organisation de l'équipe »).
+Plateforme de **romans interactifs** (histoires à choix multiples, graphe de nœuds). Stack : **Next.js 16 (App Router) + Drizzle ORM v1.0-rc + Supabase (auth + local dev) + PostgreSQL + Tailwind v4 + vitest**. Style visuel : **défini dans `docs/DESIGN.md`** (tokens dans `src/app/globals.css`, référence visuelle `/lab/taleway`) — utiliser les tokens Tailwind (`bg-surface`, `text-muted`, `rounded-md`, `h-control`…), jamais de couleurs en dur. Design-first : `docs/DB.dbml` (schéma BDD), `docs/API.yml` (contrat OpenAPI). Workflow : **TDD** — tests écrits AVANT le code par le subagent `test-writer` (vitest pour l'API, Playwright pour le front), puis `pnpm test` / `pnpm test:e2e` doivent être verts (voir « Organisation de l'équipe »).
 
 **LIRE `AGENTS.md` (racine)** : régénéré par `next dev`, prévient que Next 16 a des breaking changes. **Toujours consulter `node_modules/next/dist/docs/`** avant d'écrire du code Next — APIs/déprecations divergent des habitudes.
+
+## Arborescence (où chercher)
+
+```
+.claude/agents/        test-writer.md, test-reviewer.md, code-reviewer.md (rôles TDD)
+.github/workflows/     ci.yml (vitest + Playwright, variables RATE_LIMIT_*)
+docs/                  DESIGN.md (style + spec des pages), API.yml (contrat OpenAPI), DB.dbml (schéma BDD)
+drizzle/               historique généré par `pnpm db:gen`
+scripts/gen-icons.ts   registre d'icônes → src/components/ui/icons.generated.ts
+supabase/              config.toml (auth OTP, gabarits, double confirmation email), templates/*.html
+src/
+  app/
+    layout.tsx         layout racine (Header, Footer, ToastProvider)
+    (client)/          pages : page.tsx (accueil/catalogue), auth/, settings/, read/[id]/ et studio/ (vides, à faire)
+    api/               route.ts REST : auth/ (OTP, verify, profile, logout, oauth, callback), story/, story/[slug]/,
+                       profile/ ([id], settings, email, email/verify, stories), bookmark/, bookmark/[slug]/
+    lab/               vitrines : /lab/ui (composants), /lab/taleway (référence visuelle)
+  components/
+    ui/                composants génériques (Button, Field, Input, OtpInput, Card, Modal, Toast, Icon…)
+    layout/            Header (+ HeaderFrame, menu mobile, recherche, compte), Footer, Logo
+    auth/              AuthFlow (e-mail → code → pseudo, OAuth)
+    catalog/           accueil : Catalog (serveur), StoryGrid (scroll infini), StoryCard
+    settings/          /settings : SettingsNav, ProfileCard, EmailCard, DangerZone
+    reader/, studio/   à venir
+  db/                  index.ts (client Drizzle), schema.ts (tables, enums)
+  lib/                 api-client (front), supabase (clients serveur/admin, cookies), session (getCurrentUser),
+                       responses (problem+json), rate-limit, search-query (?q=), story-categories, cn…
+  services/            logique métier : story-catalog, account-settings, email-change
+  validations/         rules/ (règles zod atomiques), schemas/ (composites)
+  types/               types partagés (story-without-graph)
+tests/
+  unit/  integration/  e2e/ (+ e2e/helpers)  helpers/ (auth, http, mailpit, db)
+TODO.md                roadmap du PO — ne jamais modifier
+```
 
 ## Organisation de l'équipe (rôles) — TDD
 
