@@ -491,6 +491,45 @@ test.describe("Paramètres — carte Adresse e-mail", () => {
 
         await expectEmailChanged(page, user.email, newEmail)
     })
+
+    // Dette : au rechargement entre les deux codes, les deux étaient redemandés (le serveur ne disait pas
+    // lequel était déjà accepté). Le code accepté est maintenant restitué par GET /api/profile/settings.
+    for (const accepted of ["new", "current"] as const) {
+        test(`rechargement après le seul code de l'adresse ${accepted === "new" ? "nouvelle" : "actuelle"} : il reste validé, seul l'autre est redemandé`, async ({ page }) => {
+            const user = await login(page)
+            const newEmail = uniqueEmail(`e2e-reload-${accepted}`)
+
+            // Changement démarré et premier code accepté via l'API, page ouverte ensuite (= rechargement)
+            const seenCurrent = await inboxSnapshot(user.email)
+            const seenNew = await inboxSnapshot(newEmail)
+            const started = await page.request.post("/api/profile/email", { data: { email: newEmail } })
+            expect(started.status(), "POST /api/profile/email").toBe(202)
+            const currentCode = await getNewOtpCode(user.email, seenCurrent)
+            const newCode = await getNewOtpCode(newEmail, seenNew)
+
+            const acceptedAddress = accepted === "new" ? newEmail : user.email
+            const otherAddress = accepted === "new" ? user.email : newEmail
+            const otherCode = accepted === "new" ? currentCode : newCode
+            const firstVerify = await page.request.post("/api/profile/email/verify", {
+                data: { email: acceptedAddress, token: accepted === "new" ? newCode : currentCode },
+            })
+            expect(firstVerify.status(), "POST /api/profile/email/verify (1er code)").toBe(200)
+
+            await gotoSettings(page, "email")
+            await expect(card(page, "email").getByText(TWO_CODES_SENT)).toBeVisible()
+            await expect(codeControl(page, otherAddress)).toBeVisible()
+            await expect(codeInput(page, otherAddress)).toBeEditable()
+            // Le code déjà accepté est marqué validé : plus saisissable
+            await expect.poll(() => codeIsEditable(page, acceptedAddress), { message: "code accepté encore éditable" }).toBe(false)
+            await expect.poll(() => codeIsEditable(page, otherAddress)).toBe(true)
+
+            // Saisir seulement l'autre code suffit
+            await codeInput(page, otherAddress).fill(otherCode)
+            await emailButton(page, "Confirmer").click()
+
+            await expectEmailChanged(page, user.email, newEmail)
+        })
+    }
 })
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ table profiles {
     username varchar(255) [unique, not null]
     bio varchar(255)
     role profile_roles [not null, default: 'user']
+    email_change_confirmed email_change_side [note: 'adresse dont le code est déjà accepté pour le changement d\'email en cours (garde anti double validation)']
     created_at timestamp [not null]
     updated_at timestamp [not null]
 }
@@ -68,4 +69,8 @@ enum categories {
     historical
     detective
     fantasy
+}
+enum email_change_side {
+    current
+    new
 }

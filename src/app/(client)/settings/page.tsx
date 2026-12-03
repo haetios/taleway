@@ -44,7 +44,7 @@ async function Settings() {
             <SettingsNav />
             <div className="flex flex-col gap-6">
                 <ProfileCard username={settings.username} bio={settings.bio} />
-                <EmailCard email={settings.email} pendingEmail={settings.pendingEmail} />
+                <EmailCard email={settings.email} pendingEmail={settings.pendingEmail} confirmed={settings.emailChangeConfirmed} />
                 <DangerZone userId={user.id} username={settings.username} />
             </div>
         </div>

@@ -24,6 +24,8 @@ Les codes de connexion envoyés par e-mail arrivent dans Mailpit : http://127.0.
 ```bash
 pnpm test         # vitest : unitaires + intégration API (serveur de dev, Supabase et Redis lancés)
 pnpm test:e2e     # Playwright (Chromium), mêmes prérequis
+pnpm test:prod    # les deux suites sur un build de production (:3001), comme la CI
+pnpm db:clean     # après les tests : supprime les comptes de test @taleway.dev et leurs histoires
 ```
 
 ## Documentation

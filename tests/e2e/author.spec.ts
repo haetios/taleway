@@ -182,6 +182,34 @@ test.describe("Page auteur — en-tête et histoires", () => {
         expect(response!.status()).toBe(404)
         await expect(h1(page, "Auteur introuvable")).toBeVisible()
     })
+
+    // Adresse technique /author/{pseudo} : redirection permanente vers /@pseudo (dette : elle répondait 200
+    // avec un pseudo inconnu au lieu de finir en 404).
+    test("/author/<pseudo> : redirection permanente (301/308) vers /@pseudo", async ({ request }) => {
+        const res = await request.get(`/author/${A.username}`, { maxRedirects: 0 })
+
+        expect([301, 308]).toContain(res.status())
+        expect(decodedPath(res.headers()["location"], res.url())).toBe(profileUrl(A.username))
+    })
+
+    test("/author/<pseudo existant> : l'URL finale est /@pseudo et la page de l'auteur s'affiche", async ({ page }) => {
+        const response = await page.goto(`/author/${A.username}`)
+
+        expect(decodedPath(page.url(), page.url())).toBe(profileUrl(A.username))
+        expect(response!.status()).toBe(200)
+        await expect(h1(page, `@${A.username}`)).toBeVisible()
+        await expect(main(page).getByText(/(^|\D)2 histoires publiées/)).toBeVisible()
+    })
+
+    test("/author/<pseudo inconnu> : l'URL finale est /@pseudo, statut final 404 et « Auteur introuvable »", async ({ page }) => {
+        const unknown = `inconnu_${runId()}`
+        const response = await page.goto(`/author/${unknown}`)
+
+        expect(decodedPath(page.url(), page.url())).toBe(profileUrl(unknown))
+        expect(response!.status()).toBe(404)
+        await expect(h1(page, "Auteur introuvable")).toBeVisible()
+        await expect(main(page).getByText("Ce pseudo n'existe pas ou a changé.")).toBeVisible()
+    })
 })
 
 test.describe("Page auteur — sa propre page", () => {

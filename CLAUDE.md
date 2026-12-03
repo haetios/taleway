@@ -13,7 +13,7 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 .github/workflows/     ci.yml (vitest + Playwright, variables RATE_LIMIT_*)
 docs/                  DESIGN.md (style + spec des pages), API.yml (contrat OpenAPI), DB.dbml (schéma BDD)
 drizzle/               historique généré par `pnpm db:gen`
-scripts/gen-icons.ts   registre d'icônes → src/components/ui/icons.generated.ts
+scripts/               gen-icons.ts (registre d'icônes), db-clean.ts (`pnpm db:clean`), test-prod.ts (`pnpm test:prod`)
 supabase/              config.toml (auth OTP, gabarits, double confirmation email), templates/*.html
 src/
   app/
@@ -55,7 +55,7 @@ TODO.md                roadmap du PO — ne jamais modifier
 2. **Tests d'abord** : lancer `test-writer` (`model: sonnet`, `effort: high`) avec la **demande du PO citée mot pour mot** + les décisions de clarification. Front → Playwright (`tests/e2e/`), API → vitest (`tests/integration/`), fonctions pures → vitest (`tests/unit/`). Vérifier que les tests sont **rouges** pour la bonne raison.
 2bis. **Review des tests seuls** (décision PO 2026-12-02) : lancer `test-reviewer` (`model: sonnet`, `effort: medium`) sur les tests uniquement, **avant de coder** (couverture de la demande, pertinence, déterminisme, rouges pour la bonne raison). REFUSÉ → le test-writer corrige (SendMessage), puis nouvelle review des tests (SendMessage au même test-reviewer). On ne code que sur des tests APPROUVÉS. **Maximum 3 refus** (voir 6).
 3. **Implémenter** jusqu'au vert + synchro docs (`docs/API.yml`, `DB.dbml`, `DESIGN.md`, `CLAUDE.md`, `ci.yml`).
-4. **Auto-vérifier** : `npx tsc --noEmit -p .`, `pnpm -s lint <chemins>`, `pnpm test`, `pnpm test:e2e`.
+4. **Auto-vérifier** : `npx tsc --noEmit -p .`, `pnpm -s lint <chemins>`, `pnpm test`, `pnpm test:e2e` (ou `pnpm test:prod` : mêmes suites sur build de prod, référence en cas de doute sur `next dev`). **Après chaque passage de tests : `pnpm db:clean`** (décision PO 2026-12-03).
 5. **Review finale** (code + tests) : lancer `code-reviewer` (`model: opus`, `effort: medium`) avec la demande du PO citée, le résumé du changement, les fichiers (code + tests) et les résultats des tests.
 6. **Itérer** : tant que le verdict est **REFUSÉ** (au moins un critère ❌ de la checklist), corriger puis relancer la review (SendMessage au même code-reviewer pour garder le contexte). Point d'un reviewer jugé erroné → justification preuves à l'appui au tour suivant ; désaccord persistant, test contestable ou contradiction avec la demande → **arbitrage du PO**. **Plafond (décision PO 2026-12-02) : 3 cycles refus/correction maximum par review** (tests seuls et review finale, comptés séparément) : au 3ᵉ REFUSÉ, on s'arrête et on demande l'arbitrage du PO (points restants, avis du lead dev) au lieu de relancer. Les 🟡 (hors checklist) ne déclenchent jamais de nouveau cycle.
 7. **Présenter au PO** : uniquement après **APPROUVÉ** — résumé, tests ajoutés, points de review traités/écartés, limites, message de commit proposé. Puis attendre le feu vert.
@@ -85,7 +85,7 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 - **Appels API côté front** : `api(path, { method, body })` (`src/lib/api-client.ts`) — ne lève jamais, renvoie `{ ok, status, data, detail, retryAfter }`. Messages utilisateur en français choisis selon `status` (le `detail` de l'API est en anglais, pour le debug) ; validation client = mêmes règles zod (`src/validations/rules/`). Navigation vers une route handler qui redirige (OAuth) = `window.location.assign(new URL(...))`, pas le routeur client.
 - **Catalogue (accueil)** : recherche `?q=` parsée par `parseSearchQuery` / réécrite par `withCategory` / `searchHref` (`src/lib/search-query.ts`, module neutre) ; requête dans `services/story-catalog.ts` (`listPublishedStories`, partagé par `GET /api/story` et la page) ; libellés FR des catégories dans `src/lib/story-categories.ts`. Listes paginées : `s200(data, meta)` → `{ data, meta }`, lues côté client via `api()` (`result.meta`).
 - **Compte (`/settings`)** : lecture des paramètres = `getAccountSettings(user)` (`services/account-settings.ts`, partagé par `GET /api/profile/settings` et la page) ; changement d'email = `updateUser({ email })` puis `verifyOtp({ type: 'email_change' })` par adresse (`services/email-change.ts`, `user.new_email` = adresse en attente). Suppression du compte : toutes ses histoires supprimées + `clearSessionCookies()` (`src/lib/supabase.ts`).
-- **Page auteur** : lien = `authorHref(pseudo)` (`src/lib/author-href.ts` → `/@pseudo`) ; `src/proxy.ts` réécrit vers `/author/[username]` après avoir vérifié le pseudo (sinon `/author/auteur-introuvable`, 404 réel). Grille réutilisée : `StoryGrid` avec `filters={{ authors: [id] }}` et `showAuthor={false}`.
+- **Page auteur** : lien = `authorHref(pseudo)` (`src/lib/author-href.ts` → `/@pseudo`) ; `src/proxy.ts` réécrit vers `/author/[username]` après avoir vérifié le pseudo (sinon `/author/auteur-introuvable`, 404 réel) et redirige `/author/{pseudo}` (accès direct) vers `/@pseudo`. Grille réutilisée : `StoryGrid` avec `filters={{ authors: [id] }}` et `showAuthor={false}`.
 - **Session côté affichage** : `getCurrentUser()` (`src/lib/session.ts`) → `{ id, username | null }` ou null, à appeler dans un Server Component sous `<Suspense>` (cacheComponents). Après login/logout côté client : `router.refresh()` pour re-rendre le header.
 - **`graphRule` = `z.json()` volontairement permissif** : le format du graphe sera défini par **xyflow (ReactFlow)** dans les pages "studio" — pas avant. Ne pas durcir la validation tant que le studio n'est pas créé.
 
@@ -130,6 +130,8 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 30. **`notFound()` sous Cache Components → statut 200** : appelé pendant la requête (après `await params` ou une lecture de base), il arrive après l'envoi du shell, la page 404 est rendue avec un statut 200. Fix : vérifier l'existence dans `src/proxy.ts` et réécrire vers une page qui appelle `notFound()` au prérendu (statut 404 conservé) ; cette page a `export const instant = false` (elle ne rend jamais rien).
 31. **E2E qui expirent en série (`POST /api/auth` 16 s, `GET /settings` 18 s) après des heures de `next dev`** : process `next-server` à ~2,6 Go, tout ralentit. Fix : redémarrer `pnpm dev` avant de chercher une régression (même famille que n°27).
 32. **Tests e-mail E2E qui expirent en suite complète** (« Envoyer les codes » encore en chargement après 10 s) : avec ~7 workers Playwright, GoTrue local (envoi des mails) et `next dev` saturent. Fix : `workers: 4` dans `playwright.config.ts` (80/80, plus rapide). Ne pas augmenter les timeouts des tests.
+33. **Faille double confirmation d'email** : GoTrue compte DEUX validations du MÊME code comme la double confirmation (verify(nouvelle) ×2 → adresse changée sans le code de l'adresse actuelle). Fix : `profiles.email_change_confirmed` + réservation atomique (`claimSide`, services/email-change.ts) → 409 si l'adresse est déjà confirmée ; remis à null à chaque nouvelle demande et à l'aboutissement.
+34. **`next build` → « Cannot read properties of null (reading 'useContext') » sur `/_global-error`** : `NODE_ENV=development` hérité (`tsx --env-file=.env` charge le `NODE_ENV` de `.env`). Fix : ne pas passer `--env-file` aux scripts qui lancent `next` ; Next charge `.env` lui-même.
 
 ## Entretien de ce fichier (rôle de l'agent)
 
@@ -149,6 +151,8 @@ pnpm db:gen       # drizzle-kit generate → historique versionné dans drizzle/
 pnpm test         # vitest run (intégration : tests/integration/)
 pnpm test:watch
 pnpm test:e2e     # playwright test (tests/e2e/, Chromium) — mêmes prérequis que pnpm test
+pnpm test:prod    # next build + next start :3001 + vitest + Playwright (comme la CI)
+pnpm db:clean     # supprime comptes @taleway.dev + leurs histoires (base locale uniquement) — après chaque passage de tests
 pnpm icons:gen    # régénère src/components/ui/icons.generated.ts depuis scripts/gen-icons.ts
 ```
 

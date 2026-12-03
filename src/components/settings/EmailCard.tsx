@@ -31,7 +31,13 @@ const NONE_ACCEPTED: Record<Target, boolean> = { current: false, new: false }
  *             accepté ; un code accepté n'est plus redemandé. Changement en attente au chargement
  *             → étape 2 directement. « Annuler » masque l'étape sans rien annuler côté serveur.
  */
-export function EmailCard({ email, pendingEmail }: Status) {
+export function EmailCard(
+    { email, pendingEmail, confirmed }:
+    Status & {
+        /** Adresse dont le code est déjà accepté pour le changement en cours (rechargement entre les deux codes) */
+        confirmed: Target | null
+    }
+) {
     const router = useRouter()
     const toast = useToast()
     const [status, setStatus] = useState<Status>({ email, pendingEmail })
@@ -45,7 +51,7 @@ export function EmailCard({ email, pendingEmail }: Status) {
     // Étape 2
     const [codes, setCodes] = useState<Codes>(EMPTY_CODES)
     const [codeErrors, setCodeErrors] = useState<Partial<Record<Target, string>>>({})
-    const [accepted, setAccepted] = useState(NONE_ACCEPTED)
+    const [accepted, setAccepted] = useState(confirmed ? { ...NONE_ACCEPTED, [confirmed]: true } : NONE_ACCEPTED)
     const [confirming, setConfirming] = useState(false)
     const [cooldown, setCooldown] = useState(0)
 
@@ -121,6 +127,9 @@ export function EmailCard({ email, pendingEmail }: Status) {
                     router.refresh()
                     return
                 }
+            } else if (result.status === 409) {
+                // Code de cette adresse déjà accepté (autre onglet, état périmé) : ne plus le demander
+                setAccepted((current) => ({ ...current, [target]: true }))
             } else if (result.status === 403) {
                 errors[target] = 'Code invalide ou expiré.'
             } else if (result.status === 429) {

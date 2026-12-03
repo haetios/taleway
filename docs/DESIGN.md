@@ -130,7 +130,7 @@ Gabarit « Page standard » ci-dessus. Tutoiement, comme la connexion.
 - **Carte « Adresse e-mail »** (« Tu te connectes avec un code envoyé à cette adresse. ») : adresse actuelle + « Modifier ».
   - Étape 1 : « Nouvelle adresse » + « Envoyer les codes » / « Annuler ». Erreurs sous le champ : adresse invalide, même adresse → « C'est déjà ton adresse. », adresse prise → « Cette adresse est déjà utilisée par un autre compte. ».
   - Étape 2 (double confirmation) : « Un code a été envoyé à chacune des deux adresses. » Deux champs code : « Code reçu sur {adresse actuelle} » et « Code reçu sur {nouvelle adresse} », bouton « Confirmer ». Un code accepté est marqué validé et n'est plus redemandé ; code faux ou expiré → « Code invalide ou expiré. » sous le champ concerné. « Renvoyer les codes » (même adresse) : compte à rebours de 30 s comme la connexion (« Renvoyer les codes (dans N s) »), actif à la fin du décompte (décision PO). « Annuler » masque seulement l'étape (retour à l'adresse actuelle + « Modifier ») : rien n'est annulé côté serveur, le changement en attente expire seul au bout d'1 h (décision PO).
-  - Succès → toast « Adresse e-mail modifiée. », la carte affiche la nouvelle adresse. Changement en attente au chargement → étape 2 directement.
+  - Succès → toast « Adresse e-mail modifiée. », la carte affiche la nouvelle adresse. Changement en attente au chargement → étape 2 directement, avec le code déjà accepté (le cas échéant) marqué validé.
 - **Zone de danger** (bordure `danger` à 45 %) : « Supprimer mon compte » — « Ton compte, ton profil et toutes tes histoires (publiées et brouillons) sont supprimés définitivement. » Bouton danger → modale « Supprimer ton compte ? », champ « Tape ton pseudo pour confirmer » ; « Supprimer définitivement » actif seulement si le pseudo saisi est exact. Succès → session fermée, retour à `/`, toast « Ton compte a été supprimé. ». Erreur → la modale reste ouverte avec un message d'erreur.
 
 ### Page auteur — `/@pseudo` (décidé par le PO le 2026-12-02/03)
@@ -138,6 +138,7 @@ Page publique d'un auteur, accessible à tous. Pseudo exact (sensible à la cass
 - **En-tête** : avatar (initiale), H1 « @pseudo », bio (absente si vide), ligne d'infos : « N histoires publiées » (« 1 histoire publiée », « Aucune histoire publiée ») · « Membre depuis {mois année} » (ex. « Membre depuis décembre 2026 »).
 - **Sa propre page** (connecté, même compte) : bouton « Modifier mon profil » → `/settings`. Absent pour les autres visiteurs.
 - **Histoires** : ses histoires publiées, même grille et même scroll infini que l'accueil (24 par page, « Charger plus », `aria-busy`, « Réessayer ») ; les cartes n'affichent pas « par @pseudo » (décision PO). Aucune → « @pseudo n'a encore publié aucune histoire. »
+- **`/author/{pseudo}`** (adresse technique) : redirection permanente vers `/@pseudo`.
 - **Pseudo inconnu** : réponse 404, H1 « Auteur introuvable », « Ce pseudo n'existe pas ou a changé. », bouton « Explorer les histoires » → `/`.
 - **Accès** : liens « par @pseudo » des cartes du catalogue ; « Mon profil » en tête des liens du compte (menu avatar et menu mobile) → sa page.
 

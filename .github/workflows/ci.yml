@@ -67,21 +67,26 @@ jobs:
           echo "SUPABASE_URL=$(echo "$status" | grep '^API_URL=' | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
           echo "SUPABASE_PUBLISHABLE_KEY=$(echo "$status" | grep '^PUBLISHABLE_KEY=' | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
           echo "SUPABASE_SECRET_KEY=$(echo "$status" | grep '^SECRET_KEY=' | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+          echo "REDIS_URL=redis://127.0.0.1:6379" >> "$GITHUB_ENV"
 
       - name: Run migrations
         run: pnpm exec drizzle-kit migrate
 
-      - name: Start Next.js dev server
+      # Tests sur build de PRODUCTION (décision PO 2026-12-03) : plus rapide et stable que next dev
+      # (pas de compilation à la volée ni de dérive mémoire, CLAUDE.md n°31)
+      - name: Build Next.js
+        run: pnpm build
+
+      - name: Start Next.js production server
         run: |
-          export REDIS_URL="redis://127.0.0.1:6379"
           export RATE_LIMIT_STORY_CREATION="10"
           export RATE_LIMIT_BOOKMARK="60"
           export RATE_LIMIT_DELETE="30"
           export RATE_LIMIT_SETTINGS="20"
           export RATE_LIMIT_LOGOUT="30"
           export RATE_LIMIT_EMAIL_CHANGE="30"
-          nohup pnpm dev > next-dev.log 2>&1 &
-          echo $! > next-dev.pid
+          nohup pnpm start > next.log 2>&1 &
+          echo $! > next.pid
           timeout 90 bash -c 'until curl -sf http://localhost:3000 -o /dev/null; do
             echo "waiting for next..."; sleep 2
           done'
@@ -89,7 +94,7 @@ jobs:
       - name: Run tests
         run: pnpm test
 
-      # Tests E2E du front (Playwright) contre le même serveur de dev
+      # Tests E2E du front (Playwright) contre le même serveur de production
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
 
@@ -108,9 +113,9 @@ jobs:
 
       - name: Dump Next.js log on failure
         if: failure()
-        run: tail -100 next-dev.log || true
+        run: tail -100 next.log || true
 
-      - name: Stop dev server
+      - name: Stop Next.js server
         if: always()
         run: |
-          [ -f next-dev.pid ] && kill "$(cat next-dev.pid)" 2>/dev/null || true
+          [ -f next.pid ] && kill "$(cat next.pid)" 2>/dev/null || true

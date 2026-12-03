@@ -13,6 +13,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:stop": "supabase stop",
     "db:reset": "supabase stop --no-backup; supabase start; drizzle-kit push",
+    "db:clean": "tsx --env-file=.env scripts/db-clean.ts",
 
     "redis:up": "docker compose up -d redis",
     "redis:stop": "docker compose down redis",
@@ -21,6 +22,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:prod": "tsx scripts/test-prod.ts",
 
     "lint": "eslint",
 

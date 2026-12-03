@@ -17,11 +17,16 @@ export const StoryCategories = {
 } as const;
 export const categoriesEnum = pgEnum("categories", StoryCategories);
 
+/** Adresse dont le code est déjà accepté pour un changement d'email en cours (garde anti double validation). */
+export const EmailChangeSides = { current: 'current', new: 'new' } as const;
+export const emailChangeSideEnum = pgEnum("email_change_side", EmailChangeSides);
+
 export const profiles = pgTable("profiles", {
   id: uuid().primaryKey(),
   username: varchar({ length: 255 }).notNull().unique(),
   bio: varchar({ length: 255 }),
   role: profileRolesEnum().notNull().default(ProfileRoles.user),
+  emailChangeConfirmed: emailChangeSideEnum('email_change_confirmed'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date())
 });

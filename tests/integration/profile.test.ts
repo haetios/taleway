@@ -111,12 +111,13 @@ describe("GET/PUT /api/profile/settings", () => {
     expect(res.status).toBe(401);
   });
 
-  it("200 — GET renvoie email, pendingEmail (null sans changement en cours), username, bio", async () => {
+  it("200 — GET renvoie email, pendingEmail et emailChangeConfirmed (null sans changement en cours), username, bio", async () => {
     const { res, json } = await request("/api/profile/settings", "GET", undefined, user.cookie);
     expect(res.status).toBe(200);
     expect(json.data).toEqual({
       email: user.email,
       pendingEmail: null,
+      emailChangeConfirmed: null,
       username: user.username,
       bio: null,
     });

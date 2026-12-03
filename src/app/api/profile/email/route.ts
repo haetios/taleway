@@ -4,7 +4,7 @@ import { parseJsonBody } from "@/lib/parse-json-body";
 import { emailChangeLimiter, rateLimit } from "@/lib/rate-limit";
 import { s202, s400, s409, s500 } from "@/lib/responses";
 import { authError, getSupabaseServerClient, getUserFromSupabase } from "@/lib/supabase";
-import { emailChangeStatus, sameEmail } from "@/services/email-change";
+import { emailChangeStatus, sameEmail, setConfirmedSide } from "@/services/email-change";
 import { emailRule } from "@/validations/rules";
 
 /**
@@ -50,6 +50,9 @@ export async function POST(request: NextRequest) {
 
         return s500()
     }
+
+    // Nouveaux codes : aucune adresse n'est plus confirmée
+    await setConfirmedSide(user.id, null)
 
     return s202(emailChangeStatus(data.user))
 }

@@ -2,9 +2,14 @@ import type { User } from "@supabase/supabase-js"
 import { eq } from "drizzle-orm"
 import { db } from "@/db"
 import { profiles } from "@/db/schema"
-import { emailChangeStatus, type EmailChangeStatus } from "./email-change"
+import { emailChangeStatus, type EmailChangeSide, type EmailChangeStatus } from "./email-change"
 
-type AccountSettings = EmailChangeStatus & { username: string, bio: string | null }
+type AccountSettings = EmailChangeStatus & {
+    /** Adresse dont le code est déjà accepté pour le changement en cours (null si aucun) */
+    emailChangeConfirmed: EmailChangeSide | null
+    username: string
+    bio: string | null
+}
 
 /**
  * Paramètres du compte (GET /api/profile/settings et page /settings) : adresse et changement
@@ -12,11 +17,17 @@ type AccountSettings = EmailChangeStatus & { username: string, bio: string | nul
  */
 export async function getAccountSettings(user: User): Promise<AccountSettings | null> {
     const [profile] = await db
-        .select({ username: profiles.username, bio: profiles.bio })
+        .select({ username: profiles.username, bio: profiles.bio, emailChangeConfirmed: profiles.emailChangeConfirmed })
         .from(profiles)
         .where(eq(profiles.id, user.id))
 
     if (!profile) return null
 
-    return { ...emailChangeStatus(user), username: profile.username, bio: profile.bio || null }
+    const status = emailChangeStatus(user)
+    return {
+        ...status,
+        emailChangeConfirmed: status.pendingEmail ? profile.emailChangeConfirmed : null,
+        username: profile.username,
+        bio: profile.bio || null,
+    }
 }

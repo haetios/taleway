@@ -1,9 +1,9 @@
 import { isAuthApiError } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/parse-json-body";
-import { s200, s400, s500 } from "@/lib/responses";
+import { s200, s400, s404, s409, s500 } from "@/lib/responses";
 import { authError, getSupabaseServerClient, getUserFromSupabase } from "@/lib/supabase";
-import { emailChangeStatus, sameEmail } from "@/services/email-change";
+import { claimSide, emailChangeStatus, releaseSide, sameEmail, setConfirmedSide } from "@/services/email-change";
 import { verifyOtpSchema } from "@/validations/schemas/verify-otp";
 
 /**
@@ -36,11 +36,24 @@ export async function POST(request: NextRequest) {
         return s400('This email is not part of the pending change')
     }
 
+    // Garde anti double validation : une adresse déjà confirmée ne se revalide pas (services/email-change.ts)
+    const side = sameEmail(email, user.email) ? 'current' : 'new'
+    const claim = await claimSide(user.id, side)
+
+    if (claim === 'no-profile') {
+        return s404('Profile not found')
+    }
+    if (claim === 'already') {
+        return s409('The code of this address is already confirmed')
+    }
+
     // Vérification du code (GoTrue relaie 403 code invalide/expiré, 429)
     const supabase = await getSupabaseServerClient()
     const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email_change' })
 
     if (error) {
+        if (claim === 'claimed') await releaseSide(user.id, side)
+
         if (isAuthApiError(error) && error.status && error.status < 500) {
             return authError(error.status, error.message)
         }
@@ -54,5 +67,9 @@ export async function POST(request: NextRequest) {
     const updated = await getUserFromSupabase()
     if (updated instanceof NextResponse) return updated
 
-    return s200(emailChangeStatus(updated))
+    // Changement abouti → plus rien de confirmé ; sinon cette adresse est confirmée (resynchronise si besoin)
+    const status = emailChangeStatus(updated)
+    await setConfirmedSide(user.id, status.pendingEmail ? side : null)
+
+    return s200(status)
 }
