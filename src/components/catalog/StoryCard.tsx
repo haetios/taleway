@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { ReactNode } from "react"
 import { Badge, Skeleton } from "@/components/ui/Feedback"
 import { Icon } from "@/components/ui/Icon"
 import { authorHref } from "@/lib/author-href"
@@ -23,9 +24,17 @@ export function toCardData({ id, slug, title, category, coverUrl, authorUsername
 /**
  * Carte du catalogue (docs/DESIGN.md §5 « Accueil »). Module neutre (rendu dans StoryGrid, client).
  * Toute la carte mène au lecteur : le lien du titre est étiré sur l'`article` (`after:inset-0`),
- * le lien « @pseudo » passe au-dessus (`relative z-10`) — pas de liens imbriqués.
+ * le lien « @pseudo » et le pied (`children`) passent au-dessus (`relative z-10`) — pas de liens imbriqués.
  */
-export function StoryCard({ story, showAuthor = true }: { story: StoryCardData, showAuthor?: boolean }) {
+export function StoryCard(
+    { story, showAuthor = true, children }:
+    {
+        story: StoryCardData
+        showAuthor?: boolean
+        /** Pied de carte (ex. « Lu le … » + actions de la bibliothèque), cliquable au-dessus du lien étiré */
+        children?: ReactNode
+    }
+) {
     return (
         <article className="relative flex h-full flex-col items-start gap-2 rounded-lg border border-border bg-surface p-2.5 pb-3.5 shadow-sm transition-[box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md">
             <div className="aspect-3/4 w-full overflow-hidden rounded-md bg-surface-2">
@@ -61,6 +70,8 @@ export function StoryCard({ story, showAuthor = true }: { story: StoryCardData, 
                     </Link>
                 </p>
             )}
+
+            {children && <div className="relative z-10 mt-auto w-full">{children}</div>}
         </article>
     )
 }

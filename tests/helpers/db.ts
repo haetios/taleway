@@ -41,6 +41,11 @@ export async function countBookmarksOfProfile(profileId: string): Promise<number
   return row.n as number;
 }
 
+/** Fixe la date de dernière lecture (`updated_at`) d'un marque-page : « Lu le … » et tri déterministes. */
+export async function setBookmarkUpdatedAt(profileId: string, storyId: number, isoDate: string): Promise<void> {
+  await sql`update bookmarks set updated_at = ${isoDate}::timestamptz where profile_id = ${profileId} and story_id = ${storyId}`;
+}
+
 /**
  * Détache une histoire de son auteur (profile_id → NULL) : simule une histoire « orpheline »
  * héritée d'avant le 2026-12-02 (l'API ne produit plus cet état : supprimer son compte

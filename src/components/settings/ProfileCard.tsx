@@ -9,7 +9,7 @@ import { Input, Textarea } from "@/components/ui/Input"
 import { useToast } from "@/components/ui/Toast"
 import { api } from "@/lib/api-client"
 import { usernameRule } from "@/validations/rules"
-import { GENERIC_ERROR, tooManyAttempts } from "./messages"
+import { GENERIC_ERROR, tooManyAttempts } from "@/lib/user-messages"
 
 const BIO_MAX = 255
 const USERNAME_HINT = '3 caractères minimum : lettres, chiffres et _'

@@ -559,6 +559,69 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/bookmark:
+    get:
+      summary: Bibliothèque (histoires commencées)
+      description: >
+        Marque-pages de l'utilisateur sur des histoires PUBLIÉES (une histoire
+        repassée en brouillon ou archivée disparaît de la liste), de la plus
+        récemment lue à la plus ancienne (`readAt` = dernière sauvegarde du
+        marque-page). Jamais ceux d'un autre utilisateur. Pas de pagination.
+        Utilisé par la page /library.
+      tags: [Bookmark]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Histoires commencées (vide si aucune)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LibraryItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      summary: Sauvegarder sa position dans une histoire
+      description: >
+        Crée ou remplace le marque-page de l'utilisateur sur une histoire
+        publiée (un seul par histoire). Chaque sauvegarde met à jour sa date
+        de dernière lecture (l'histoire remonte en tête de la bibliothèque).
+      tags: [Bookmark]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, nodeId, variables]
+              properties:
+                slug:
+                  type: string
+                nodeId:
+                  type: string
+                  minLength: 1
+                variables:
+                  description: Valeurs des variables de lecture (JSON libre)
+      responses:
+        '200':
+          description: Marque-page enregistré
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /api/bookmark/{slug}:
     parameters:
       - $ref: '#/components/parameters/SlugParam'
@@ -879,6 +942,34 @@ components:
             graph:
               type: object
               description: Graphe xyflow (nodes/edges)
+
+    LibraryItem:
+      type: object
+      description: Histoire de la bibliothèque (GET /api/bookmark).
+      properties:
+        id:
+          type: integer
+          description: Id de l'histoire
+        slug:
+          type: string
+        title:
+          type: string
+        category:
+          oneOf:
+            - $ref: '#/components/schemas/Category'
+            - type: 'null'
+        coverUrl:
+          type: [string, 'null']
+        authorUsername:
+          type: [string, 'null']
+          description: null si l'auteur a supprimé son compte
+        nodeId:
+          type: string
+          description: Nœud où reprendre la lecture
+        readAt:
+          type: string
+          format: date-time
+          description: Dernière lecture (dernière sauvegarde du marque-page)
 
     Bookmark:
       type: object

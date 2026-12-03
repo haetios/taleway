@@ -1,6 +1,6 @@
 /**
- * Pages « Bientôt » (décision PO 2026-12-03, docs/DESIGN.md §5 « Pages à venir ») : /studio, /studio/{id},
- * /read/{slug} et /library en attendant leur construction. Chacune répond 200 (ni 404, ni 500) et affiche
+ * Pages « Bientôt » (décision PO 2026-12-03, docs/DESIGN.md §5 « Pages à venir ») : /studio, /studio/{id}
+ * et /read/{slug} en attendant leur construction (/library est construite : tests/e2e/library.spec.ts). Chacune répond 200 (ni 404, ni 500) et affiche
  * un H1, « Bientôt disponible. », une phrase et le bouton « Explorer les histoires » → `/`.
  * Visiteur déconnecté : ces pages sont publiques le temps qu'elles soient vides.
  */
@@ -14,7 +14,6 @@ const PAGES = [
     // Hypothèse : la page d'une histoire du studio reprend la page Studio (à confirmer, cf. rapport)
     { path: "/studio/123", title: "Studio", sentence: "Le studio d'écriture arrive bientôt : tu pourras y créer tes romans interactifs." },
     { path: "/read/un-slug", title: "Lecteur", sentence: "La lecture des histoires arrive bientôt." },
-    { path: "/library", title: "Bibliothèque", sentence: "Ta bibliothèque arrive bientôt : tu y retrouveras les histoires que tu lis." },
 ]
 
 test.describe("Pages « Bientôt »", () => {
@@ -32,7 +31,7 @@ test.describe("Pages « Bientôt »", () => {
     }
 
     test("« Explorer les histoires » ramène au catalogue /", async ({ page }) => {
-        await page.goto("/library")
+        await page.goto("/read/un-slug")
         const explore = main(page).getByRole("link", { name: "Explorer les histoires" })
         await expect(explore).toHaveAttribute("href", "/")
 

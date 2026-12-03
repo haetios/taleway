@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { api, type ApiResult } from "@/lib/api-client"
 import { emailRule } from "@/validations/rules/email"
@@ -14,6 +15,8 @@ import { Input } from "@/components/ui/Input"
 import { OtpInput } from "@/components/ui/OtpInput"
 import { useToast } from "@/components/ui/Toast"
 import { LogoMark } from "@/components/layout/Logo"
+
+const LEGAL_LINK = 'underline underline-offset-2 hover:text-foreground'
 
 /**
  * Parcours de connexion / inscription (docs/DESIGN.md §5 « Connexion / inscription ») :
@@ -250,6 +253,12 @@ export function AuthFlow() {
                                 Recevoir mon code
                             </Button>
                         </form>
+
+                        {/* Acceptation des CGU (docs/DESIGN.md §5 « Connexion ») : vaut aussi pour Google / Discord */}
+                        <p className="mt-4 text-center text-xs text-muted">
+                            En continuant, tu acceptes les <Link href="/terms" className={LEGAL_LINK}>CGU</Link> et
+                            la <Link href="/privacy" className={LEGAL_LINK}>politique de confidentialité</Link>.
+                        </p>
                     </>
                 )}
 

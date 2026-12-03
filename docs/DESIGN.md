@@ -142,14 +142,28 @@ Page publique d'un auteur, accessible à tous. Pseudo exact (sensible à la cass
 - **Pseudo inconnu** : réponse 404, H1 « Auteur introuvable », « Ce pseudo n'existe pas ou a changé. », bouton « Explorer les histoires » → `/`.
 - **Accès** : liens « par @pseudo » des cartes du catalogue ; « Mon profil » en tête des liens du compte (menu avatar et menu mobile) → sa page.
 
+### Bibliothèque — `/library` (décidé par le PO le 2026-12-03)
+Les histoires que le lecteur a commencées (« En cours » seulement : un marque-page par histoire, aucune autre liste). Pas de pagination.
+- **Accès** : page ouverte à tous (pas de redirection). Déconnecté, ou session sans pseudo : H1 « Bibliothèque », « Connecte-toi pour retrouver tes lectures sur tous tes appareils. », bouton « Se connecter » → `/auth`.
+- **En-tête** : H1 « Bibliothèque », compteur « N histoires en cours » (« 1 histoire en cours », masqué à 0).
+- **Liste** : histoires publiées ayant un marque-page du lecteur, de la plus récemment lue à la plus ancienne (dernière sauvegarde du marque-page) ; une histoire repassée en brouillon disparaît. Même grille et même carte que l'accueil (`ul` > `li` > `article`), avec en pied : « Lu le 3 déc. 2026 » (fuseau Europe/Paris), « Reprendre » (doux, → `/read/{slug}`) et « Retirer » (fantôme).
+- **Retirer** : modale « Retirer cette histoire ? » — « « {titre} » quittera ta bibliothèque et ta progression sera perdue. » — « Annuler » / « Retirer » (danger). Succès → la carte disparaît, compteur à jour, toast « Histoire retirée de ta bibliothèque. ». Échec → la modale reste ouverte avec un message d'erreur.
+- **État vide** : « Tu n'as encore commencé aucune histoire. » + « Explorer les histoires » → `/`.
+
+### Pages légales — `/legal`, `/privacy`, `/terms` (décidé par le PO le 2026-12-03)
+Gabarit commun (`src/components/legal/LegalPage.tsx`) : fil d'Ariane, H1 (« Mentions légales », « Politique de confidentialité », « Conditions générales d'utilisation »), « Dernière mise à jour : {date} », colonne de 800 px, sections H2. Liens depuis le footer (« Mentions légales », « Confidentialité », « CGU »).
+- **Éditeur** : particulier non professionnel, anonyme (LCEN, éditeur non professionnel) ; contact unique `contact@taleway.co` ; hébergeur Vercel. À revoir à la création de la micro-entreprise.
+- **Âge minimum** : 15 ans ; en dessous, accord d'un parent.
+- **CGV** : plus tard, avec les histoires payantes.
+- Texte à revoir à chaque nouveau traitement de données ou prestataire (paiement, statistiques, newsletter…).
+
 ### Pages à venir — « Bientôt » (décidé par le PO le 2026-12-03)
-`/studio`, `/studio/{id}`, `/read/{slug}`, `/library` en attendant leur construction : H1 (« Studio », « Lecteur », « Bibliothèque »), « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`.
+`/studio`, `/studio/{id}`, `/read/{slug}` en attendant leur construction : H1 (« Studio », « Lecteur »), « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`.
 - Studio (`/studio` et `/studio/{id}`) : « Le studio d'écriture arrive bientôt : tu pourras y créer tes romans interactifs. »
 - Lecteur : « La lecture des histoires arrive bientôt. »
-- Bibliothèque : « Ta bibliothèque arrive bientôt : tu y retrouveras les histoires que tu lis. »
 
 ### Connexion / inscription
-Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, séparateur « ou par e-mail », champ e-mail + « Recevoir mon code ». Étape 2 : « Changer d'e-mail », OTP 6 cases, délai d'expiration, renvoi du code avec compte à rebours.
+Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, séparateur « ou par e-mail », champ e-mail + « Recevoir mon code ». Sous le formulaire : « En continuant, tu acceptes les CGU et la politique de confidentialité. » (liens `/terms` et `/privacy`). Étape 2 : « Changer d'e-mail », OTP 6 cases, délai d'expiration, renvoi du code avec compte à rebours.
 
 ### Studio (éditeur de graphe « Atelier », xyflow v13)
 - **Barre supérieure** (52 px) : retour « Mes histoires », titre + état de sauvegarde (« Enregistré il y a 12 s · Brouillon »), annuler / rétablir, « Tester » (secondaire), « Publier » (primaire).
@@ -192,6 +206,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 1. ~~Connexion/inscription~~ — fait (`/auth`, `src/components/auth/AuthFlow.tsx` : e-mail → code → pseudo, OAuth, erreurs `?error=`)
 2. ~~Accueil — catalogue~~ — fait (`/`, sans hero)
 3. ~~Profil & paramètres~~ — fait (`/settings`, page auteur `/@pseudo`)
+   - ~~Bibliothèque~~ — fait (`/library`) ; pages légales (`/legal`, `/privacy`, `/terms`)
 4. Studio (xyflow + panneau)
 5. Lecteur de romans + mode debug
 

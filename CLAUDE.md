@@ -19,7 +19,7 @@ src/
   app/
     layout.tsx         layout racine (Header, Footer, ToastProvider)
     (client)/          pages : page.tsx (accueil/catalogue), auth/, settings/, author/[username]/ (servie à /@pseudo),
-                       studio/, studio/[id]/, read/[slug]/, library/ (pages « Bientôt », à construire)
+                       library/, legal/ privacy/ terms/ (pages légales), studio/, studio/[id]/, read/[slug]/ (« Bientôt »)
     api/               route.ts REST : auth/ (OTP, verify, profile, logout, oauth, callback), story/, story/[slug]/,
                        profile/ ([id], settings, email, email/verify, stories), bookmark/, bookmark/[slug]/
     lab/               vitrines : /lab/ui (composants), /lab/taleway (référence visuelle)
@@ -29,11 +29,14 @@ src/
     auth/              AuthFlow (e-mail → code → pseudo, OAuth)
     catalog/           accueil : Catalog (serveur), StoryGrid (scroll infini), StoryCard
     settings/          /settings : SettingsNav, ProfileCard, EmailCard, DangerZone
+    library/           /library : LibraryList (cartes, « Retirer » + modale)
+    legal/             LegalPage (gabarit des pages légales, adresse de contact, date de mise à jour)
   proxy.ts             /@pseudo → /author/[username] (pseudo vérifié ici : vrai 404 si inconnu)
   db/                  index.ts (client Drizzle), schema.ts (tables, enums)
   lib/                 api-client (front), supabase (clients serveur/admin, cookies), session (getCurrentUser),
-                       responses (problem+json), rate-limit, search-query (?q=), story-categories, author-href, cn…
-  services/            logique métier : story-catalog, account-settings, email-change, author-profile
+                       responses (problem+json), rate-limit, search-query (?q=), story-categories, author-href,
+                       user-messages (erreurs UI communes), cn…
+  services/            logique métier : story-catalog, account-settings, email-change, author-profile, library
   validations/         rules/ (règles zod atomiques), schemas/ (composites)
   types/               types partagés (story-without-graph)
 tests/
@@ -86,6 +89,8 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 - **Catalogue (accueil)** : recherche `?q=` parsée par `parseSearchQuery` / réécrite par `withCategory` / `searchHref` (`src/lib/search-query.ts`, module neutre) ; requête dans `services/story-catalog.ts` (`listPublishedStories`, partagé par `GET /api/story` et la page) ; libellés FR des catégories dans `src/lib/story-categories.ts`. Listes paginées : `s200(data, meta)` → `{ data, meta }`, lues côté client via `api()` (`result.meta`).
 - **Compte (`/settings`)** : lecture des paramètres = `getAccountSettings(user)` (`services/account-settings.ts`, partagé par `GET /api/profile/settings` et la page) ; changement d'email = `updateUser({ email })` puis `verifyOtp({ type: 'email_change' })` par adresse (`services/email-change.ts`, `user.new_email` = adresse en attente). Suppression du compte : toutes ses histoires supprimées + `clearSessionCookies()` (`src/lib/supabase.ts`).
 - **Page auteur** : lien = `authorHref(pseudo)` (`src/lib/author-href.ts` → `/@pseudo`) ; `src/proxy.ts` réécrit vers `/author/[username]` après avoir vérifié le pseudo (sinon `/author/auteur-introuvable`, 404 réel) et redirige `/author/{pseudo}` (accès direct) vers `/@pseudo`. Grille réutilisée : `StoryGrid` avec `filters={{ authors: [id] }}` et `showAuthor={false}`.
+- **Bibliothèque (`/library`)** : `listLibrary(profileId)` (`services/library.ts`, partagé par `GET /api/bookmark` et la page) = marque-pages sur histoires publiées, tri `bookmarks.updatedAt` desc ; l'upsert de `POST /api/bookmark` pose `updatedAt = now()` (date de dernière lecture). Dates formatées côté serveur (fuseau fixe), passées en chaîne au composant client.
+- **Pages légales** : `LegalPage` / `LegalSection` / `ContactLink` (`src/components/legal/LegalPage.tsx`) ; date de mise à jour et adresse de contact centralisées dans ce fichier. Tout nouveau prestataire ou traitement de données → mettre à jour `/privacy`.
 - **Session côté affichage** : `getCurrentUser()` (`src/lib/session.ts`) → `{ id, username | null }` ou null, à appeler dans un Server Component sous `<Suspense>` (cacheComponents). Après login/logout côté client : `router.refresh()` pour re-rendre le header.
 - **`graphRule` = `z.json()` volontairement permissif** : le format du graphe sera défini par **xyflow (ReactFlow)** dans les pages "studio" — pas avant. Ne pas durcir la validation tant que le studio n'est pas créé.
 

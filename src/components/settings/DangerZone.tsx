@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/Input"
 import { Modal } from "@/components/ui/Modal"
 import { useToast } from "@/components/ui/Toast"
 import { api } from "@/lib/api-client"
-import { GENERIC_ERROR, tooManyAttempts } from "./messages"
+import { GENERIC_ERROR, tooManyAttempts } from "@/lib/user-messages"
 
 const CONSEQUENCES = 'Ton compte, ton profil et toutes tes histoires (publiées et brouillons) sont supprimés définitivement.'
 

@@ -11,7 +11,7 @@ import { OtpInput } from "@/components/ui/OtpInput"
 import { useToast } from "@/components/ui/Toast"
 import { api } from "@/lib/api-client"
 import { emailRule } from "@/validations/rules"
-import { GENERIC_ERROR, tooManyAttempts } from "./messages"
+import { GENERIC_ERROR, tooManyAttempts } from "@/lib/user-messages"
 
 /** Délai avant « Renvoyer les codes » (identique à la page de connexion). */
 const RESEND_DELAY = 30
