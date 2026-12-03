@@ -224,7 +224,9 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# true (= défaut Supabase hébergé) : sans ça, GoTrue ignore double_confirm_changes et valide un
+# changement d'email dès le 1er code (CLAUDE.md erreur n°28). Sans effet sur la connexion par code.
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -257,6 +259,11 @@ content_path = "./supabase/templates/confirmation.html"
 [auth.email.template.magic_link]
 subject = "Votre code Taleway"
 content_path = "./supabase/templates/confirmation.html"
+
+# Changement d'adresse (double confirmation) : un code par adresse ({{ .Token }} = code du destinataire)
+[auth.email.template.email_change]
+subject = "Confirme ton changement d'adresse Taleway"
+content_path = "./supabase/templates/email-change.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]

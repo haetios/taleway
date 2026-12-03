@@ -1,8 +1,8 @@
 import { db } from "@/db";
-import { profiles } from "@/db/schema";
+import { profiles, stories } from "@/db/schema";
 import { deletionLimiter, rateLimit } from "@/lib/rate-limit";
 import { s200, s204, s400, s403, s404, s500 } from "@/lib/responses";
-import { authError, getSupabaseAdminClient, getUserFromSupabase } from "@/lib/supabase";
+import { authError, clearSessionCookies, getSupabaseAdminClient, getUserFromSupabase } from "@/lib/supabase";
 import { profileIdRule } from "@/validations/rules";
 import { isAuthApiError } from "@supabase/supabase-js";
 import { eq } from "drizzle-orm";
@@ -52,8 +52,8 @@ export async function DELETE(_: NextRequest, { params } : { params: Promise<{ id
     const rl = await rateLimit(deletionLimiter, user.id)
     if (rl instanceof NextResponse) return rl
 
+    // Compte GoTrue d'abord (erreur n°19), puis les données applicatives
     const supabase = getSupabaseAdminClient()
-    await supabase.auth.signOut()
     const { error } = await supabase.auth.admin.deleteUser(validId)
 
     if (error) {
@@ -66,7 +66,24 @@ export async function DELETE(_: NextRequest, { params } : { params: Promise<{ id
         return s500()
     }
 
-    const [profile] = await db.delete(profiles).where(eq(profiles.id, user.id)).returning()
+    // Compte supprimé : la session de cet appareil ne sert plus, ses cookies sont effacés
+    await clearSessionCookies()
+
+    // Toutes ses histoires (brouillons, publiées, archivées) puis son profil (décision PO 2026-12-02).
+    // Marque-pages : ceux des lecteurs sur ces histoires et les siens partent en cascade (FK).
+    // À l'arrivée du payant : anonymiser et archiver ses histoires payantes au lieu de les supprimer (DESIGN.md §8).
+    let profile: { id: string } | undefined
+    try {
+        profile = await db.transaction(async (tx) => {
+            await tx.delete(stories).where(eq(stories.profileId, user.id))
+            const [deleted] = await tx.delete(profiles).where(eq(profiles.id, user.id)).returning({ id: profiles.id })
+            return deleted
+        })
+    } catch (dbError) {
+        // Compte GoTrue déjà supprimé : profil et histoires restent orphelins (à nettoyer), erreur générique au client
+        console.error("[profile/[id]] suppression des données après celle du compte GoTrue", dbError)
+        return s500()
+    }
 
     if (!profile) {
         return s404('Profile not found')

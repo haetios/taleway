@@ -21,11 +21,16 @@ export async function post(path: string, body: unknown, cookie?: string) {
   return { res, json: await res.json().catch(() => null) };
 }
 
-/** Extrait le cookie de session Supabase des headers d'une réponse. */
+/**
+ * Construit un en-tête `Cookie` valide depuis TOUS les `Set-Cookie` d'une réponse.
+ * Une session volumineuse est découpée par @supabase/ssr en plusieurs cookies
+ * (`sb-…-auth-token.0`, `.1`) : `headers.get("set-cookie")` les joindrait par « , »
+ * avec leurs attributs (illisible côté serveur) → on ne garde que `nom=valeur`.
+ */
 export function sessionCookie(res: Response): string {
-  const setCookie = res.headers.get("set-cookie");
-  if (!setCookie) throw new Error("Pas de set-cookie dans la réponse");
-  return setCookie;
+  const pairs = res.headers.getSetCookie().map((c) => c.split(";")[0].trim());
+  if (pairs.length === 0) throw new Error("Pas de set-cookie dans la réponse");
+  return pairs.join("; ");
 }
 
 export interface TestUser {

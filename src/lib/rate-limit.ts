@@ -58,6 +58,14 @@ export const settingsLimiter = new RateLimiterRedis({
     duration: 60
 });
 
+/** Demandes de changement d'email (POST /api/profile/email, envoie 2 mails) : 10/h et par utilisateur. */
+export const emailChangeLimiter = new RateLimiterRedis({
+    storeClient: redis,
+    keyPrefix: "rl_email_change",
+    points: Number(process.env.RATE_LIMIT_EMAIL_CHANGE ?? 10),
+    duration: 3600
+});
+
 export const logoutLimiter = new RateLimiterRedis({
     storeClient: redis,
     keyPrefix: "rl_logout",

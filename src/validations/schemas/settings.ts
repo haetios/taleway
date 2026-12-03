@@ -1,10 +1,13 @@
 import z from "zod";
-import { bioRule, emailRule, usernameRule } from "../rules";
+import { bioRule, usernameRule } from "../rules";
 
-export const settingsSchema = z.object({
-    email: emailRule.optional(),
+/**
+ * PUT /api/profile/settings : pseudo et/ou bio. Objet strict : tout autre champ → 400
+ * (l'email se change par POST /api/profile/email, avec double confirmation).
+ */
+export const settingsSchema = z.strictObject({
     username: usernameRule.optional(),
-    bio: bioRule
+    bio: bioRule.optional(),
 }).refine((data) => Object.keys(data).length > 0, {
-  message: "At least one field to update"
+    message: "At least one field to update"
 })

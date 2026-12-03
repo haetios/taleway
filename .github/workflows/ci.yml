@@ -79,6 +79,7 @@ jobs:
           export RATE_LIMIT_DELETE="30"
           export RATE_LIMIT_SETTINGS="20"
           export RATE_LIMIT_LOGOUT="30"
+          export RATE_LIMIT_EMAIL_CHANGE="30"
           nohup pnpm dev > next-dev.log 2>&1 &
           echo $! > next-dev.pid
           timeout 90 bash -c 'until curl -sf http://localhost:3000 -o /dev/null; do

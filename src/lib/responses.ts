@@ -15,6 +15,15 @@ export function s201(data?: unknown) {
     })
 }
 
+/** 202 : demande acceptée, traitement en attente (ex : changement d'email à confirmer). */
+export function s202(data?: unknown) {
+    return NextResponse.json({
+        data
+    }, {
+        status: 202
+    })
+}
+
 export function s204() {
     return new NextResponse(null, { status: 204 })
 }

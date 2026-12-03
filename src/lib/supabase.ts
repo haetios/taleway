@@ -42,6 +42,17 @@ export async function getSupabaseServerClient() {
   )
 }
 
+/**
+ * Efface les cookies de session Supabase (`sb-…`, y compris les morceaux `.0`, `.1`) de la réponse.
+ * Pour un compte supprimé : `auth.signOut()` n'est plus possible (utilisateur GoTrue inexistant).
+ */
+export async function clearSessionCookies() {
+  const cookieStore = await cookies()
+  for (const { name } of cookieStore.getAll()) {
+    if (name.startsWith('sb-')) cookieStore.delete(name)
+  }
+}
+
 export async function getUserFromSupabase() {
   const supabase = await getSupabaseServerClient()
   const { data: { user }, error } = await supabase.auth.getUser()

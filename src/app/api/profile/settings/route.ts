@@ -1,45 +1,45 @@
+import { and, eq, ne } from "drizzle-orm";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { parseJsonBody } from "@/lib/parse-json-body";
-import { getSupabaseServerClient, getUserFromSupabase } from "@/lib/supabase";
 import { rateLimit, settingsLimiter } from "@/lib/rate-limit";
-import { settingsSchema } from "@/validations/schemas/settings";
-import { eq } from "drizzle-orm";
-import { NextRequest, NextResponse } from "next/server";
 import { s200, s204, s400, s404, s409 } from "@/lib/responses";
+import { getUserFromSupabase } from "@/lib/supabase";
+import { getAccountSettings } from "@/services/account-settings";
+import { settingsSchema } from "@/validations/schemas/settings";
 
-export async function GET(_: NextRequest) {
+/** Paramètres du compte connecté (page /settings) : adresse (et changement en attente), pseudo, bio. */
+export async function GET() {
 
     // Vérification authentification
     const user = await getUserFromSupabase()
     if (user instanceof NextResponse) return user
 
     // Vérification profil
-    const [existingProfile] = await db.select().from(profiles).where(eq(profiles.id, user.id))
+    const settings = await getAccountSettings(user)
 
-    if (!existingProfile) {
+    if (!settings) {
         return s404()
     }
 
-    return s200({
-        email: user.email,
-        username: existingProfile.username,
-        bio: existingProfile.bio,
-    })
+    return s200(settings)
 }
 
+/** Pseudo et/ou bio. L'email se change par POST /api/profile/email (double confirmation). */
 export async function PUT(request: NextRequest) {
     const body = await parseJsonBody(request)
     if (body instanceof NextResponse) return body
 
-    // Vérification format
+    // Vérification format (objet strict : `email` ou tout autre champ → 400)
     const result = settingsSchema.safeParse(body)
 
     if (!result.success) {
         return s400(result.error.issues[0].message)
     }
 
-    const { email, username, bio } = result.data
+    const { username, bio } = result.data
 
     // Vérification authentification
     const user = await getUserFromSupabase()
@@ -50,31 +50,38 @@ export async function PUT(request: NextRequest) {
     if (rl instanceof NextResponse) return rl
 
     // Vérification profil
-    const [existingProfile] = await db.select().from(profiles).where(eq(profiles.id, user.id))
+    const [existingProfile] = await db
+        .select({ username: profiles.username })
+        .from(profiles)
+        .where(eq(profiles.id, user.id))
 
     if (!existingProfile) {
         return s404('Profile not found')
     }
 
-    // Mise à jour de l'email
-    const supabase = await getSupabaseServerClient()
-    await supabase.auth.updateUser({ email })
-    // ! checker error
-
-    // Vérification existence du pseudo
-    if (username) {
-        const [existingUsername] = await db
+    // Vérification du pseudo : pris par un AUTRE compte (renvoyer son propre pseudo n'est pas un conflit)
+    if (username && username !== existingProfile.username) {
+        const [usernameOwner] = await db
             .select({ id: profiles.id })
             .from(profiles)
-            .where(eq(profiles.username, username))
+            .where(and(eq(profiles.username, username), ne(profiles.id, user.id)))
 
-        if (existingUsername) {
+        if (usernameOwner) {
             return s409('Username already used')
         }
     }
 
-    // Mise à jour du profil
-    await db.update(profiles).set({ username, bio }).where(eq(profiles.id, user.id))
+    // Mise à jour du profil (bio vide = effacée ; champ absent = inchangé)
+    try {
+        await db
+            .update(profiles)
+            .set({ username, bio: bio === undefined ? undefined : bio || null })
+            .where(eq(profiles.id, user.id))
+    } catch (error) {
+        // Pseudo pris entre le contrôle et l'écriture (requêtes concurrentes)
+        if (isUniqueViolation(error)) return s409('Username already used')
+        throw error
+    }
 
     return s204()
 }
