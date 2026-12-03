@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { Badge, Skeleton } from "@/components/ui/Feedback"
 import { Icon } from "@/components/ui/Icon"
-import { searchHref } from "@/lib/search-query"
+import { authorHref } from "@/lib/author-href"
 import { CATEGORY_LABELS, type StoryCategory } from "@/lib/story-categories"
 
 /** Champs d'une histoire utiles à sa carte (sous-ensemble de StoryListItem, docs/API.yml). */
@@ -25,7 +25,7 @@ export function toCardData({ id, slug, title, category, coverUrl, authorUsername
  * Toute la carte mène au lecteur : le lien du titre est étiré sur l'`article` (`after:inset-0`),
  * le lien « @pseudo » passe au-dessus (`relative z-10`) — pas de liens imbriqués.
  */
-export function StoryCard({ story }: { story: StoryCardData }) {
+export function StoryCard({ story, showAuthor = true }: { story: StoryCardData, showAuthor?: boolean }) {
     return (
         <article className="relative flex h-full flex-col items-start gap-2 rounded-lg border border-border bg-surface p-2.5 pb-3.5 shadow-sm transition-[box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md">
             <div className="aspect-3/4 w-full overflow-hidden rounded-md bg-surface-2">
@@ -53,10 +53,10 @@ export function StoryCard({ story }: { story: StoryCardData }) {
                 </Link>
             </h2>
 
-            {story.authorUsername && (
+            {showAuthor && story.authorUsername && (
                 <p className="text-small text-muted">
                     par{' '}
-                    <Link href={searchHref(`@${story.authorUsername}`)} className="relative z-10 hover:text-foreground hover:underline">
+                    <Link href={authorHref(story.authorUsername)} className="relative z-10 hover:text-foreground hover:underline">
                         @{story.authorUsername}
                     </Link>
                 </p>
@@ -69,7 +69,7 @@ export function StoryCard({ story }: { story: StoryCardData }) {
 export function StoryCardSkeleton() {
     return (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-2.5 pb-3.5">
-            <Skeleton className="aspect-3/4 w-full rounded-md" />
+            <Skeleton radius="md" className="aspect-3/4 w-full" />
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-3 w-1/2" />
         </div>

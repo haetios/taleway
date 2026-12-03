@@ -3,7 +3,7 @@
 import { Dropdown } from "@/components/ui/Dropdown"
 import { Avatar } from "@/components/ui/Feedback"
 import { MenuItem, MenuSeparator } from "@/components/ui/Overlay"
-import { ACCOUNT_LINKS } from "./account-links"
+import { accountLinks } from "./account-links"
 import { useLogout } from "./useLogout"
 
 /** Menu du compte connecté (avatar, barre ≥ 768 px) : liens perso + déconnexion. Version mobile : MobileAccount. */
@@ -17,7 +17,7 @@ export function AccountMenu({ username }: { username: string }) {
                 <div className="text-xs text-muted">Connecté</div>
             </div>
             <MenuSeparator />
-            {ACCOUNT_LINKS.map((link) => (
+            {accountLinks(username).map((link) => (
                 <MenuItem key={link.href} href={link.href} icon={link.icon}>{link.label}</MenuItem>
             ))}
             <MenuSeparator />

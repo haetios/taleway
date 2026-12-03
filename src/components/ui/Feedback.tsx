@@ -82,14 +82,24 @@ export function Progress(
     )
 }
 
-/** Bloc de chargement animé ; dimensions via className ou style. Ex : <Skeleton className="h-3 w-2/3" /> */
-export function Skeleton({ className, style }: { className?: string, style?: CSSProperties }) {
+const SKELETON_RADIUS = { sm: 'rounded-sm', md: 'rounded-md', lg: 'rounded-lg', full: 'rounded-full' } as const
+
+/**
+ * Bloc de chargement animé ; dimensions via className ou style, arrondi via `radius` (jamais un
+ * `rounded-*` dans className : deux utilitaires concurrents, erreur n°23).
+ * Ex : <Skeleton className="h-3 w-2/3" /> · <Skeleton radius="full" className="size-16" />
+ */
+export function Skeleton(
+    { radius = 'sm', className, style }:
+    { radius?: keyof typeof SKELETON_RADIUS, className?: string, style?: CSSProperties }
+) {
     return (
         <div
             aria-hidden="true"
             style={style}
             className={cn(
-                'animate-shimmer rounded-sm bg-size-[200%_100%]',
+                'animate-shimmer bg-size-[200%_100%]',
+                SKELETON_RADIUS[radius],
                 'bg-[linear-gradient(90deg,var(--surface-2)_25%,var(--hover)_50%,var(--surface-2)_75%)]',
                 className,
             )}

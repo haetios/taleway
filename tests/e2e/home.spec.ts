@@ -7,7 +7,8 @@
  * avec un marqueur unique par run dans le titre, puis cible ses données par `?q=<marqueur>`.
  * Les describes à fixture tournent en mode « default » (séquentiel, un seul beforeAll par worker)
  * pour ne pas recréer les histoires sur chaque worker du projet fullyParallel.
- * /read/{slug} n'existe pas encore : on vérifie les href sans y naviguer.
+ * /read/{slug} n'est qu'une page « Bientôt » : on vérifie les href des cartes sans y naviguer.
+ * Décision PO 2026-12-03 : « par @pseudo » mène à la page auteur `/@pseudo` (et non plus à `/?q=@pseudo`).
  */
 
 import { expect, test, type Locator, type Page } from "@playwright/test"
@@ -27,12 +28,18 @@ const home = (q: string) => `/?q=${encodeURIComponent(q)}`
 /** Lien(s) vers le lecteur d'une histoire (couverture et/ou titre selon l'implémentation). */
 const readLinks = (page: Page, slug: string) => main(page).locator(`a[href="/read/${slug}"]`)
 
+/** Sélecteur XPath d'un lien vers une page auteur (`/@pseudo`, ou `/%40pseudo` si l'arobase est encodée). */
+const AUTHOR_LINK_XPATH = `a[starts-with(@href, "/@") or starts-with(@href, "/%40")]`
+
+/** Pathname d'un href/URL décodé (« %40 » ≡ « @ »). */
+const decodedPath = (href: string, base: string) => decodeURIComponent(new URL(href, base).pathname)
+
 /**
  * Carte d'une histoire : plus proche ancêtre du lien lecteur qui contient aussi le lien auteur
- * (`/?q=@pseudo`). Indépendant du balisage (carte-lien étirée, article, li…).
+ * (`/@pseudo`). Indépendant du balisage (carte-lien étirée, article, li…).
  */
 const card = (page: Page, slug: string) =>
-    readLinks(page, slug).first().locator(`xpath=ancestor::*[.//a[starts-with(@href, "/?q=")]][1]`)
+    readLinks(page, slug).first().locator(`xpath=ancestor::*[.//${AUTHOR_LINK_XPATH}][1]`)
 
 /** Chip de catégorie : bouton ou lien, nom exact (les badges des cartes ne sont ni l'un ni l'autre). */
 const chip = (page: Page, name: string) =>
@@ -128,7 +135,7 @@ test.describe("Accueil — catalogue", () => {
         await expect(main(page).getByText(brouillon.title)).toHaveCount(0)
     })
 
-    test("carte : lien lecteur, titre, badge de catégorie en français, « par @pseudo » vers /?q=@pseudo, couverture", async ({ page }) => {
+    test("carte : lien lecteur, titre, badge de catégorie en français, « par @pseudo » vers la page auteur /@pseudo, couverture", async ({ page }) => {
         await page.goto(home(M))
         const c = card(page, manoir.slug)
 
@@ -139,9 +146,7 @@ test.describe("Accueil — catalogue", () => {
 
         const authorLink = c.getByRole("link", { name: new RegExp(`@${escapeRegExp(author.username)}$`) })
         const href = await authorLink.getAttribute("href")
-        const target = new URL(href!, page.url())
-        expect(target.pathname).toBe("/")
-        expect(target.searchParams.get("q")).toBe(`@${author.username}`)
+        expect(decodedPath(href!, page.url())).toBe(`/@${author.username}`)
 
         // coverUrl renseigné → image de couverture affichée
         await expect(c.locator("img").first()).toBeVisible()
@@ -198,12 +203,14 @@ test.describe("Accueil — catalogue", () => {
         await expectChipActive(chip(page, "Toutes"), false)
     })
 
-    test("cliquer « @pseudo » sur une carte lance la recherche par auteur", async ({ page }) => {
+    test("cliquer « @pseudo » sur une carte ouvre la page de l'auteur", async ({ page }) => {
         await page.goto(home(`${M} :horreur`))
         const authorLink = card(page, manoir.slug).getByRole("link", { name: new RegExp(`@${escapeRegExp(author.username)}$`) })
 
-        await clickUntilUrl(page, authorLink, (url) => url.searchParams.get("q") === `@${author.username}`)
+        await clickUntilUrl(page, authorLink, (url) => decodeURIComponent(url.pathname) === `/@${author.username}`)
 
+        await expect(main(page).getByRole("heading", { level: 1, name: `@${author.username}` })).toBeVisible()
+        // 4 histoires publiées (le brouillon n'est pas compté) : la recherche « :horreur » n'est pas conservée
         await expect(counter(page, 4)).toBeVisible()
         await expect(readLinks(page, rivage.slug).first()).toBeVisible()
     })
@@ -296,7 +303,7 @@ test.describe("Accueil — histoire sans auteur", () => {
         const orphanCard = readLinks(page, story.slug).first().locator("xpath=ancestor::*[self::article or self::li][1]")
         await expect(orphanCard).toContainText(story.title)
         await expect(orphanCard.getByText(/par\s+@/)).toHaveCount(0)
-        await expect(orphanCard.locator(`a[href^="/?q=@"], a[href^="/?q=%40"]`)).toHaveCount(0)
+        await expect(orphanCard.locator(`a[href^="/@"], a[href^="/%40"]`)).toHaveCount(0)
     })
 })
 

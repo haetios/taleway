@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Taleway
 
-## Getting Started
+Plateforme de **romans interactifs** : des histoires à choix multiples, lues nœud par nœud et écrites dans un studio graphique.
 
-First, run the development server:
+Stack : Next.js 16 (App Router) · Drizzle ORM · Supabase (auth par code e-mail, Postgres) · Redis (rate limiting) · Tailwind CSS v4 · vitest · Playwright.
+
+## Démarrer en local
+
+Prérequis : Node 24, pnpm, Docker (Supabase local et Redis).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env    # puis renseigner SUPABASE_PUBLISHABLE_KEY / SUPABASE_SECRET_KEY (`supabase status -o env`)
+pnpm db:start           # Supabase local (API :54321, base :54322, studio :54323, Mailpit :54324)
+pnpm db:push            # applique src/db/schema.ts
+pnpm redis:up           # Redis local
+pnpm dev                # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Les codes de connexion envoyés par e-mail arrivent dans Mailpit : http://127.0.0.1:54324.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tests
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm test         # vitest : unitaires + intégration API (serveur de dev, Supabase et Redis lancés)
+pnpm test:e2e     # Playwright (Chromium), mêmes prérequis
+```
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `CLAUDE.md` : organisation du projet, arborescence, conventions et pièges connus.
+- `docs/DESIGN.md` : charte graphique et spécification des pages.
+- `docs/API.yml` : contrat OpenAPI de l'API REST.
+- `docs/DB.dbml` : schéma de la base.

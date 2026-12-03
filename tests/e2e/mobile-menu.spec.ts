@@ -106,7 +106,7 @@ test.describe("Menu mobile < 768 px — déconnecté", () => {
         await expect(headerLink(page, "Explorer")).toHaveAttribute("aria-current", "page")
         await expect(headerLink(page, "Bibliothèque")).toHaveAttribute("href", "/library")
         await expect(headerLink(page, "Bibliothèque")).not.toHaveAttribute("aria-current", "page")
-        // /studio non visité (500 hors périmètre) : on vérifie seulement la cible
+        // On vérifie seulement la cible (la page Studio est couverte par coming-soon.spec.ts)
         await expect(headerLink(page, "Studio")).toHaveAttribute("href", "/studio")
 
         await expect(signInLink(page)).toHaveAttribute("href", "/auth")
@@ -149,7 +149,7 @@ test.describe("Menu mobile < 768 px — déconnecté", () => {
     })
 
     test("suivre un lien du panneau referme le panneau (lien actif suivant la page)", async ({ page }) => {
-        // /library n'existe pas encore (404) mais le header y est rendu
+        // Page « Bientôt » : le header y est rendu et marque « Bibliothèque » comme page courante
         await page.goto("/library")
         await openMenu(page)
         await expect(headerLink(page, "Bibliothèque")).toHaveAttribute("aria-current", "page")
@@ -175,7 +175,14 @@ test.describe("Menu mobile < 768 px — déconnecté", () => {
 
     test("retour arrière du navigateur (popstate) referme le panneau", async ({ page }) => {
         await page.goto("/")
-        await expect(menuButton(page)).toBeVisible()
+        // Signal d'hydratation observable : un clic sur ☰ n'a d'effet (aria-expanded) que si le header est
+        // hydraté. openMenu retente le clic jusque-là ; on referme ensuite pour repartir d'un panneau fermé.
+        // Sans cela, le hash et l'ouverture se faisaient avant l'hydratation, donc avant que l'écouteur
+        // popstate (et l'état d'historique du routeur Next) soient en place → test instable sous charge.
+        await openMenu(page)
+        await menuButton(page).click()
+        await expectMenuClosed(page)
+
         // Entrée d'historique « / → /#e2e » : pathname ET query identiques des deux côtés. Le retour
         // ne change donc rien côté routeur Next (ni usePathname ni useSearchParams) : seul un écouteur
         // popstate peut refermer le panneau → ce test échoue si cet écouteur est absent.

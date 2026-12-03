@@ -4,9 +4,9 @@ import { s200, s404 } from "@/lib/responses";
 import { getUserFromSupabase } from "@/lib/supabase";
 import { storyWithoutGraph } from "@/types/story-without-graph";
 import { and, eq, ne } from "drizzle-orm";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-export async function GET(_: NextRequest) {
+export async function GET() {
 
     // Vérification authentification
     const user = await getUserFromSupabase()

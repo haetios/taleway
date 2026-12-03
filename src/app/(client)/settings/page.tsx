@@ -54,10 +54,10 @@ async function Settings() {
 function SettingsSkeleton() {
     return (
         <div aria-hidden="true" className="mt-6 grid gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
-            <Skeleton className="h-28 w-full rounded-md" />
+            <Skeleton radius="md" className="h-28 w-full" />
             <div className="flex flex-col gap-6">
-                <Skeleton className="h-80 w-full rounded-lg" />
-                <Skeleton className="h-36 w-full rounded-lg" />
+                <Skeleton radius="lg" className="h-80 w-full" />
+                <Skeleton radius="lg" className="h-36 w-full" />
             </div>
         </div>
     )

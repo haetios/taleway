@@ -158,7 +158,7 @@ function Showcase() {
                         <span className="text-small text-muted">35 %</span>
                     </div>
                     <div className="flex items-center gap-3">
-                        <Skeleton className="size-11 rounded-full" />
+                        <Skeleton radius="full" className="size-11" />
                         <div className="flex flex-1 flex-col gap-1.5">
                             <Skeleton className="h-3 w-[70%]" />
                             <Skeleton className="h-3 w-[45%]" />

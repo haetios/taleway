@@ -18,21 +18,22 @@ supabase/              config.toml (auth OTP, gabarits, double confirmation emai
 src/
   app/
     layout.tsx         layout racine (Header, Footer, ToastProvider)
-    (client)/          pages : page.tsx (accueil/catalogue), auth/, settings/, read/[id]/ et studio/ (vides, à faire)
+    (client)/          pages : page.tsx (accueil/catalogue), auth/, settings/, author/[username]/ (servie à /@pseudo),
+                       studio/, studio/[id]/, read/[slug]/, library/ (pages « Bientôt », à construire)
     api/               route.ts REST : auth/ (OTP, verify, profile, logout, oauth, callback), story/, story/[slug]/,
                        profile/ ([id], settings, email, email/verify, stories), bookmark/, bookmark/[slug]/
     lab/               vitrines : /lab/ui (composants), /lab/taleway (référence visuelle)
   components/
     ui/                composants génériques (Button, Field, Input, OtpInput, Card, Modal, Toast, Icon…)
-    layout/            Header (+ HeaderFrame, menu mobile, recherche, compte), Footer, Logo
+    layout/            Header (+ HeaderFrame, menu mobile, recherche, compte), Footer, Logo, ComingSoon
     auth/              AuthFlow (e-mail → code → pseudo, OAuth)
     catalog/           accueil : Catalog (serveur), StoryGrid (scroll infini), StoryCard
     settings/          /settings : SettingsNav, ProfileCard, EmailCard, DangerZone
-    reader/, studio/   à venir
+  proxy.ts             /@pseudo → /author/[username] (pseudo vérifié ici : vrai 404 si inconnu)
   db/                  index.ts (client Drizzle), schema.ts (tables, enums)
   lib/                 api-client (front), supabase (clients serveur/admin, cookies), session (getCurrentUser),
-                       responses (problem+json), rate-limit, search-query (?q=), story-categories, cn…
-  services/            logique métier : story-catalog, account-settings, email-change
+                       responses (problem+json), rate-limit, search-query (?q=), story-categories, author-href, cn…
+  services/            logique métier : story-catalog, account-settings, email-change, author-profile
   validations/         rules/ (règles zod atomiques), schemas/ (composites)
   types/               types partagés (story-without-graph)
 tests/
@@ -84,18 +85,19 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 - **Appels API côté front** : `api(path, { method, body })` (`src/lib/api-client.ts`) — ne lève jamais, renvoie `{ ok, status, data, detail, retryAfter }`. Messages utilisateur en français choisis selon `status` (le `detail` de l'API est en anglais, pour le debug) ; validation client = mêmes règles zod (`src/validations/rules/`). Navigation vers une route handler qui redirige (OAuth) = `window.location.assign(new URL(...))`, pas le routeur client.
 - **Catalogue (accueil)** : recherche `?q=` parsée par `parseSearchQuery` / réécrite par `withCategory` / `searchHref` (`src/lib/search-query.ts`, module neutre) ; requête dans `services/story-catalog.ts` (`listPublishedStories`, partagé par `GET /api/story` et la page) ; libellés FR des catégories dans `src/lib/story-categories.ts`. Listes paginées : `s200(data, meta)` → `{ data, meta }`, lues côté client via `api()` (`result.meta`).
 - **Compte (`/settings`)** : lecture des paramètres = `getAccountSettings(user)` (`services/account-settings.ts`, partagé par `GET /api/profile/settings` et la page) ; changement d'email = `updateUser({ email })` puis `verifyOtp({ type: 'email_change' })` par adresse (`services/email-change.ts`, `user.new_email` = adresse en attente). Suppression du compte : toutes ses histoires supprimées + `clearSessionCookies()` (`src/lib/supabase.ts`).
+- **Page auteur** : lien = `authorHref(pseudo)` (`src/lib/author-href.ts` → `/@pseudo`) ; `src/proxy.ts` réécrit vers `/author/[username]` après avoir vérifié le pseudo (sinon `/author/auteur-introuvable`, 404 réel). Grille réutilisée : `StoryGrid` avec `filters={{ authors: [id] }}` et `showAuthor={false}`.
 - **Session côté affichage** : `getCurrentUser()` (`src/lib/session.ts`) → `{ id, username | null }` ou null, à appeler dans un Server Component sous `<Suspense>` (cacheComponents). Après login/logout côté client : `router.refresh()` pour re-rendre le header.
 - **`graphRule` = `z.json()` volontairement permissif** : le format du graphe sera défini par **xyflow (ReactFlow)** dans les pages "studio" — pas avant. Ne pas durcir la validation tant que le studio n'est pas créé.
 
 ## Erreurs rencontrées & fixes (ne pas reproduire)
 
 1. **500 sans body** = exception avant les branches d'erreur. Causes vues : variable d'env `undefined` (mismatch nom : `.env` = `PUBLISHABLE_KEY`, code = `...`), table absente (reset sans migration), `db.select(username)` (string au lieu de colonne Drizzle).
-2. **`db:reset` vide la base** si aucune migration dans `supabase/migrations/` — le push ne suffit pas, il faut les migrations SQL.
+2. **`pnpm db:reset` vide TOUT** (`supabase stop --no-backup`, base ET comptes auth) puis repousse le schéma par `drizzle-kit push` : sessions et comptes de test perdus. Pour un simple changement de config Supabase : `pnpm db:stop` + `pnpm db:start` (données conservées).
 3. **drizzle-kit en shell non-TTY** (agent/CI) : prompts interactifs échouent. `push` demande "create or rename table" pour TOUTES les tables Supabase (`auth.*`, `realtime.*`) → configurer `schemaFilter: ['public']` dans `drizzle.config.ts`.
 4. **Magic link persistant** : templates par défaut Supabase → surcharger `[auth.email.template.confirmation]` **ET** `[auth.email.template.magic_link]` dans `supabase/config.toml` avec `{{ .Token }}` (pas `.Code` ni `.ConfirmationURL`), redémarrage complet (`stop`+`start`), pas `restart`.
 5. **Port 8000 = gateway Kong Supabase**. L'app Next = :3000. Mailpit = :54324 (`http://127.0.0.1:54324`, API REST `/api/v1/`).
-6. **REST Client cookie jar** : l'extension rejoue automatiquement les cookies reçus vers le même host — une requête "sans cookie" peut être authentifiée. Test no-cookie → host différent (`127.0.0.1` vs `localhost`) ou `rest-client.rememberCookiesForSubsequentRequests: false`.
-7. **JSON trailing comma** interdit (les `.http` d'avec des `,` orphelines → 500).
+6. **Requête « sans session » authentifiée par erreur** : un client qui rejoue les cookies reçus (cookie jar) envoie la session. Playwright : `page.request` partage les cookies de la page → contexte neuf (`playwright.request.newContext()`) pour un appel anonyme ou un autre utilisateur.
+7. **JSON trailing comma** interdit dans un body : `parseJsonBody` renvoie 400 (avant le helper : 500 nu, cf. n°13).
 8. **Vite warning** ESM/CJS dans vitest.config.ts : bénin, ou `"type": "module"` dans package.json.
 9. **Zod `validateAsync` n'existe pas** : confusion Yup/zod (voir conventions).
 10. **Username "" valide** si `usernameRule` sans `.min()` → insérer un NOT NULL bizarre. Règles : ajouter longueur min.
@@ -125,6 +127,10 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 28. **Changement d'email validé dès le 1er code malgré `double_confirm_changes = true`** : GoTrue n'applique la double confirmation que si `[auth.email] enable_confirmations = true` (sinon « autoconfirm » → `verifyOtp({ type: 'email_change' })` change l'adresse au premier code). Fix : `enable_confirmations = true` (= défaut Supabase hébergé, sans effet sur la connexion par code), redémarrage `db:stop` + `db:start`. Attention : la ligne `enable_confirmations` de `[auth.sms]` doit rester `false`.
 29. **401 en test d'intégration après un changement d'email** : session > ~3180 octets → `@supabase/ssr` découpe le cookie (`sb-…-auth-token.0`, `.1`) ; renvoyer `headers.get('set-cookie')` brut comme en-tête `Cookie` casse le 2ᵉ morceau. Fix : reconstruire l'en-tête depuis `getSetCookie()` (paires `nom=valeur` jointes par `; `).
 
+30. **`notFound()` sous Cache Components → statut 200** : appelé pendant la requête (après `await params` ou une lecture de base), il arrive après l'envoi du shell, la page 404 est rendue avec un statut 200. Fix : vérifier l'existence dans `src/proxy.ts` et réécrire vers une page qui appelle `notFound()` au prérendu (statut 404 conservé) ; cette page a `export const instant = false` (elle ne rend jamais rien).
+31. **E2E qui expirent en série (`POST /api/auth` 16 s, `GET /settings` 18 s) après des heures de `next dev`** : process `next-server` à ~2,6 Go, tout ralentit. Fix : redémarrer `pnpm dev` avant de chercher une régression (même famille que n°27).
+32. **Tests e-mail E2E qui expirent en suite complète** (« Envoyer les codes » encore en chargement après 10 s) : avec ~7 workers Playwright, GoTrue local (envoi des mails) et `next dev` saturent. Fix : `workers: 4` dans `playwright.config.ts` (80/80, plus rapide). Ne pas augmenter les timeouts des tests.
+
 ## Entretien de ce fichier (rôle de l'agent)
 
 - **Mise à jour immédiate** : dès qu'une erreur nouvelle est rencontrée et résolue (cause racine + fix en une ligne), l'agent l'ajoute à "Erreurs rencontrées & fixes" — pas le développeur.
@@ -136,9 +142,10 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 
 ```
 pnpm dev          # next dev :3000 (prérequis tests)
+pnpm redis:up     # Redis local (docker compose) — rate limits, prérequis tests
 pnpm db:start     # supabase local (db :54322, API :54321, studio :54323, mailpit :54324)
 pnpm db:reset     # recrée tout (supabase stop/start) + drizzle-kit push (schéma depuis schema.ts) + purge auth.users (sessions invalidées)
-pnpm db:gen       # drizzle-kit generate → copier migration.sql dans supabase/migrations/
+pnpm db:gen       # drizzle-kit generate → historique versionné dans drizzle/ (le schéma est appliqué par push)
 pnpm test         # vitest run (intégration : tests/integration/)
 pnpm test:watch
 pnpm test:e2e     # playwright test (tests/e2e/, Chromium) — mêmes prérequis que pnpm test
@@ -152,4 +159,3 @@ pnpm icons:gen    # régénère src/components/ui/icons.generated.ts depuis scri
 - Helpers : `tests/helpers/mailpit.ts` — `clearMailpit()`, `getOtpCode(email)` (poll `/api/v1/search` + regex `\d{6}`).
 - Gabarit `tests/integration/auth.test.ts` : POST JSON util, extraction cookie `set-cookie` (nom `sb-...`), circuit complet (signup → code Mailpit → verify → session → profil → conflit).
 - Chaque ressource = un fichier test, cycle de vie enchaîné (create → read → update → delete → 404).
-- `.http` = brouillon manuel exploratoire (cookie jar !) ; vitest = contrat automatisé, déterministe.

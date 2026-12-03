@@ -6,7 +6,8 @@ import { api } from "@/lib/api-client"
 import type { StoryCategory } from "@/lib/story-categories"
 import { GRID_CLASSES, StoryCard, StoryCardSkeleton, toCardData, type StoryCardData } from "./StoryCard"
 
-export type GridFilters = { title?: string, author?: string, category?: StoryCategory }
+/** Filtres de GET /api/story : recherche de l'accueil, ou `authors` (ids) pour la page auteur. */
+export type GridFilters = { title?: string, author?: string, category?: StoryCategory, authors?: string[] }
 
 type Status = 'idle' | 'loading' | 'error'
 
@@ -23,8 +24,14 @@ const PRELOAD_MARGIN = '0px 0px 600px 0px'
  * pour repartir de zéro quand la recherche change.
  */
 export function StoryGrid(
-    { initialStories, initialCursor, filters }:
-    { initialStories: StoryCardData[], initialCursor: number | null, filters: GridFilters }
+    { initialStories, initialCursor, filters, showAuthor = true }:
+    {
+        initialStories: StoryCardData[]
+        initialCursor: number | null
+        filters: GridFilters
+        /** Ligne « par @pseudo » des cartes (masquée sur la page auteur) */
+        showAuthor?: boolean
+    }
 ) {
     const [stories, setStories] = useState(initialStories)
     const [cursor, setCursor] = useState(initialCursor)
@@ -32,6 +39,9 @@ export function StoryGrid(
     const sentinelRef = useRef<HTMLDivElement>(null)
     // Verrou synchrone : l'observer et le bouton peuvent déclencher dans le même tick
     const loadingRef = useRef(false)
+
+    // Clé stable du tableau `authors` (nouvelle référence à chaque rendu du parent)
+    const authorsKey = filters.authors?.join(',')
 
     const loadMore = useCallback(async () => {
         if (loadingRef.current || cursor === null) return
@@ -42,6 +52,7 @@ export function StoryGrid(
         if (filters.title) params.set('title', filters.title)
         if (filters.author) params.set('author', filters.author)
         if (filters.category) params.set('categories', filters.category)
+        if (authorsKey) params.set('authors', authorsKey)
 
         const result = await api<StoryCardData[], { nextCursor: number | null }>(`/story?${params}`)
         loadingRef.current = false
@@ -54,7 +65,7 @@ export function StoryGrid(
         setStories((current) => [...current, ...page])
         setCursor(result.meta.nextCursor)
         setStatus('idle')
-    }, [cursor, filters.title, filters.author, filters.category])
+    }, [cursor, filters.title, filters.author, filters.category, authorsKey])
 
     // Chargement automatique : nouvel observer après chaque page (son 1er rappel relance si la sentinelle est
     // encore visible, ex. grand écran). Pas de relance automatique après un échec : « Réessayer ».
@@ -75,7 +86,7 @@ export function StoryGrid(
         <div className="flex flex-col gap-6">
             <ul className={GRID_CLASSES} aria-busy={loading || undefined}>
                 {stories.map((story) => (
-                    <li key={story.id}><StoryCard story={story} /></li>
+                    <li key={story.id}><StoryCard story={story} showAuthor={showAuthor} /></li>
                 ))}
                 {loading && Array.from({ length: SKELETONS }, (_, i) => (
                     <li key={`skeleton-${i}`} aria-hidden="true"><StoryCardSkeleton /></li>

@@ -50,6 +50,46 @@ export async function detachStory(storyId: number): Promise<void> {
   await sql`update stories set profile_id = null where id = ${storyId}`;
 }
 
+/** Id du profil par pseudo (les fixtures E2E connaissent le pseudo, pas l'uuid GoTrue). */
+export async function getProfileIdByUsername(username: string): Promise<string> {
+  const [row] = await sql`select id from profiles where username = ${username}`;
+  return row.id as string;
+}
+
+/** Fixe la date d'inscription d'un profil (affichage « Membre depuis {mois année} » déterministe). */
+export async function setProfileCreatedAt(profileId: string, isoDate: string): Promise<void> {
+  await sql`update profiles set created_at = ${isoDate}::timestamptz where id = ${profileId}`;
+}
+
+/**
+ * Insère directement en base `count` histoires d'UN auteur (bypass API : le quota de création est de
+ * 10/h/utilisateur, trop bas pour tester une pagination de plus de 24 histoires d'un même auteur).
+ * Titres `${prefix} n°01…n°NN` ; dates croissantes → la n°NN est la plus récente (affichée en premier).
+ * Retourne les slugs dans l'ordre de création (index 0 = n°01).
+ */
+export async function insertStories(
+  profileId: string,
+  prefix: string,
+  count: number,
+  status: 'draft' | 'published' = 'published',
+): Promise<string[]> {
+  const slugs: string[] = [];
+  for (let i = 1; i <= count; i++) {
+    const n = String(i).padStart(2, '0');
+    const slug = `${prefix.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-n${n}-${Math.random().toString(36).slice(2, 8)}`;
+    // created_at/updated_at décalés d'une seconde par histoire : ordre d'affichage indépendant de l'id
+    const ageMs = (count - i + 1) * 1000;
+    await sql`
+      insert into stories (profile_id, title, slug, graph, status, created_at, updated_at)
+      values (${profileId}, ${`${prefix} n°${n}`}, ${slug}, '{}'::json, ${status},
+              now() - ${ageMs} * interval '1 millisecond',
+              now() - ${ageMs} * interval '1 millisecond')
+    `;
+    slugs.push(slug);
+  }
+  return slugs;
+}
+
 export async function closeSql() {
   await sql.end();
 }

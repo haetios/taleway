@@ -13,6 +13,9 @@ export default defineConfig({
     timeout: 60_000,
     expect: { timeout: 10_000 },
     fullyParallel: true,
+    // Plafond : au-delà, l'envoi des e-mails par GoTrue local et `next dev` saturent (requêtes de 10–20 s,
+    // tests e-mail en échec par expiration — CLAUDE.md n°32). 4 workers : 80/80, plus rapide qu'à 7.
+    workers: 4,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
     reporter: process.env.CI ? [["github"], ["list"]] : "list",

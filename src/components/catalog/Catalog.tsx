@@ -91,7 +91,7 @@ export function CatalogSkeleton() {
         <div aria-hidden="true">
             <Skeleton className="mt-2 h-control-sm w-32" />
             <div className="mt-5 mb-6 flex gap-2 overflow-hidden py-1">
-                {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-7.5 w-24 shrink-0 rounded-sm" />)}
+                {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-7.5 w-24 shrink-0" />)}
             </div>
             <div className={GRID_CLASSES}>
                 {Array.from({ length: 8 }, (_, i) => <StoryCardSkeleton key={i} />)}

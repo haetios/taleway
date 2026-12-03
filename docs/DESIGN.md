@@ -114,7 +114,7 @@ Pas de hero : `/` affiche directement le catalogue des histoires publiées.
 - **Recherche** = paramètre d'URL `?q=` (champ du header). Syntaxe, insensible à la casse : `@pseudo` → auteur (sous-chaîne du pseudo) ; `:catégorie` → catégorie (libellé français, avec ou sans accent, ou clé : `:horreur`, `:science-fiction`, `:enquete`/`:enquête`, `:sci_fi`) ; le reste → sous-chaîne du titre. Un `:mot` qui n'est pas une catégorie reste du texte de titre. Pas de `#tag` (pas de tags en base) — placeholder « Titre, @auteur, :catégorie… ».
 - **Chips de catégorie** : « Toutes » + Romance, Horreur, Aventure, Science-fiction, Historique, Enquête, Fantasy. Une seule active (dérivée de `?q=`). Cliquer une chip remplace le jeton `:catégorie` de `?q=` (le reste de la recherche est conservé) ; « Toutes » le retire.
 - **Grille** : 2 colonnes < 768 px, 3 à partir de 768 px, 4 à partir de 1024 px.
-- **Carte** : les cartes forment une liste sémantique (`ul` > `li`, chaque carte = `article`). Toute la carte mène au lecteur `/read/{slug}`. Couverture 3:4 (`coverUrl`, sinon visuel de secours neutre : fond `surface-2`, icône livre, titre), badge de catégorie (libellé français, absent si pas de catégorie), titre, « par @pseudo » (lien vers `/?q=@pseudo` ; ligne absente si l'auteur a été supprimé).
+- **Carte** : les cartes forment une liste sémantique (`ul` > `li`, chaque carte = `article`). Toute la carte mène au lecteur `/read/{slug}`. Couverture 3:4 (`coverUrl`, sinon visuel de secours neutre : fond `surface-2`, icône livre, titre), badge de catégorie (libellé français, absent si pas de catégorie), titre, « par @pseudo » (lien vers la page auteur `/@pseudo` — décision PO 2026-12-03 ; ligne absente si l'histoire n'a plus d'auteur).
 - **Scroll infini** : 24 histoires par page ; la page suivante se charge automatiquement à l'approche du bas de la grille. Le bouton « Charger plus » (même action) reste disponible pour le clavier ; squelettes pendant le chargement (liste marquée `aria-busy="true"` le temps du chargement) ; plus de bouton en fin de liste. Échec : message + « Réessayer ».
 - **États vides** : avec recherche → « Aucune histoire ne correspond à ta recherche. » + « Effacer la recherche » (il remplace celui de l'en-tête, masqué à 0) ; sans recherche → « Aucune histoire publiée pour le moment. »
 
@@ -132,6 +132,20 @@ Gabarit « Page standard » ci-dessus. Tutoiement, comme la connexion.
   - Étape 2 (double confirmation) : « Un code a été envoyé à chacune des deux adresses. » Deux champs code : « Code reçu sur {adresse actuelle} » et « Code reçu sur {nouvelle adresse} », bouton « Confirmer ». Un code accepté est marqué validé et n'est plus redemandé ; code faux ou expiré → « Code invalide ou expiré. » sous le champ concerné. « Renvoyer les codes » (même adresse) : compte à rebours de 30 s comme la connexion (« Renvoyer les codes (dans N s) »), actif à la fin du décompte (décision PO). « Annuler » masque seulement l'étape (retour à l'adresse actuelle + « Modifier ») : rien n'est annulé côté serveur, le changement en attente expire seul au bout d'1 h (décision PO).
   - Succès → toast « Adresse e-mail modifiée. », la carte affiche la nouvelle adresse. Changement en attente au chargement → étape 2 directement.
 - **Zone de danger** (bordure `danger` à 45 %) : « Supprimer mon compte » — « Ton compte, ton profil et toutes tes histoires (publiées et brouillons) sont supprimés définitivement. » Bouton danger → modale « Supprimer ton compte ? », champ « Tape ton pseudo pour confirmer » ; « Supprimer définitivement » actif seulement si le pseudo saisi est exact. Succès → session fermée, retour à `/`, toast « Ton compte a été supprimé. ». Erreur → la modale reste ouverte avec un message d'erreur.
+
+### Page auteur — `/@pseudo` (décidé par le PO le 2026-12-02/03)
+Page publique d'un auteur, accessible à tous. Pseudo exact (sensible à la casse, comme l'unicité en base).
+- **En-tête** : avatar (initiale), H1 « @pseudo », bio (absente si vide), ligne d'infos : « N histoires publiées » (« 1 histoire publiée », « Aucune histoire publiée ») · « Membre depuis {mois année} » (ex. « Membre depuis décembre 2026 »).
+- **Sa propre page** (connecté, même compte) : bouton « Modifier mon profil » → `/settings`. Absent pour les autres visiteurs.
+- **Histoires** : ses histoires publiées, même grille et même scroll infini que l'accueil (24 par page, « Charger plus », `aria-busy`, « Réessayer ») ; les cartes n'affichent pas « par @pseudo » (décision PO). Aucune → « @pseudo n'a encore publié aucune histoire. »
+- **Pseudo inconnu** : réponse 404, H1 « Auteur introuvable », « Ce pseudo n'existe pas ou a changé. », bouton « Explorer les histoires » → `/`.
+- **Accès** : liens « par @pseudo » des cartes du catalogue ; « Mon profil » en tête des liens du compte (menu avatar et menu mobile) → sa page.
+
+### Pages à venir — « Bientôt » (décidé par le PO le 2026-12-03)
+`/studio`, `/studio/{id}`, `/read/{slug}`, `/library` en attendant leur construction : H1 (« Studio », « Lecteur », « Bibliothèque »), « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`.
+- Studio (`/studio` et `/studio/{id}`) : « Le studio d'écriture arrive bientôt : tu pourras y créer tes romans interactifs. »
+- Lecteur : « La lecture des histoires arrive bientôt. »
+- Bibliothèque : « Ta bibliothèque arrive bientôt : tu y retrouveras les histoires que tu lis. »
 
 ### Connexion / inscription
 Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, séparateur « ou par e-mail », champ e-mail + « Recevoir mon code ». Étape 2 : « Changer d'e-mail », OTP 6 cases, délai d'expiration, renvoi du code avec compte à rebours.
@@ -176,7 +190,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 
 1. ~~Connexion/inscription~~ — fait (`/auth`, `src/components/auth/AuthFlow.tsx` : e-mail → code → pseudo, OAuth, erreurs `?error=`)
 2. ~~Accueil — catalogue~~ — fait (`/`, sans hero)
-3. Profil & paramètres : `/settings` (en cours), puis page auteur publique `/@pseudo` (bio, nombre d'histoires, « Membre depuis », « Modifier mon profil » sur sa propre page, lien « Mon profil » dans le menu du compte ; les liens « par @pseudo » des cartes y mèneront)
+3. ~~Profil & paramètres~~ — fait (`/settings`, page auteur `/@pseudo`)
 4. Studio (xyflow + panneau)
 5. Lecteur de romans + mode debug
 

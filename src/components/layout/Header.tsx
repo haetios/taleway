@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session"
 import { Button } from "@/components/ui/Button"
 import { Avatar, Skeleton } from "@/components/ui/Feedback"
 import { Icon } from "@/components/ui/Icon"
-import { ACCOUNT_LINKS } from "./account-links"
+import { accountLinks } from "./account-links"
 import { AccountMenu } from "./AccountMenu"
 import { HeaderFrame } from "./HeaderFrame"
 import { HeaderNav, NavLinks } from "./HeaderNav"
@@ -38,7 +38,7 @@ export default function Header() {
                 <>
                     <HeaderSearch />
                     <div className="hidden md:flex">
-                        <Suspense fallback={<Skeleton className="h-control-sm w-28 rounded-md" />}>
+                        <Suspense fallback={<Skeleton radius="md" className="h-control-sm w-28" />}>
                             <HeaderAccount />
                         </Suspense>
                     </div>
@@ -55,7 +55,7 @@ export default function Header() {
                         </Suspense>
                     </div>
                     <div className="mt-3 border-t border-border pt-3">
-                        <Suspense fallback={<Skeleton className="h-control w-full rounded-md" />}>
+                        <Suspense fallback={<Skeleton radius="md" className="h-control w-full" />}>
                             <MobileAccount />
                         </Suspense>
                     </div>
@@ -99,7 +99,7 @@ async function MobileAccount() {
                 <Avatar name={user.username} />
                 <span className="text-sm font-semibold">@{user.username}</span>
             </div>
-            {ACCOUNT_LINKS.map((link) => (
+            {accountLinks(user.username).map((link) => (
                 <Link key={link.href} href={link.href} className={navLinkClasses(false, true)}>
                     <Icon name={link.icon} />
                     {link.label}

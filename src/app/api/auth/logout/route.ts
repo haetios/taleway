@@ -2,9 +2,9 @@ import { logoutLimiter, rateLimit } from "@/lib/rate-limit";
 import { s200, s500 } from "@/lib/responses";
 import { authError, getSupabaseServerClient, getUserFromSupabase } from "@/lib/supabase";
 import { isAuthApiError } from "@supabase/supabase-js";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-export async function POST(_: NextRequest) {
+export async function POST() {
     const user = await getUserFromSupabase()
     if (user instanceof NextResponse) return user
 
