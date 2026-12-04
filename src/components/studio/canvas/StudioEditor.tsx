@@ -293,6 +293,8 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
                         fitView
                         fitViewOptions={{ padding: 0.12, minZoom: 0.6, maxZoom: 1 }}
                         minZoom={0.2}
+                        // Mention « React Flow » masquée (demande PO 2026-12-04 ; xyflow est sous licence MIT)
+                        proOptions={{ hideAttribution: true }}
                         className={cn(placing && '[&_.react-flow__pane]:cursor-crosshair')}
                     >
                         <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />

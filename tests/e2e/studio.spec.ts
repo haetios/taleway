@@ -204,6 +204,9 @@ test.describe("Studio — canevas (/studio/{slug})", () => {
             await expect(alertBadge(page, 1)).toBeVisible()
             await expect(canvasOf(page).getByLabel(/^(Page|Fin|Aiguillage|Note) \S/)).toHaveCount(0)
             await expect(page.getByRole("contentinfo")).toHaveCount(0) // pleine fenêtre : ni header ni footer du site
+            // Pas d'attribution « React Flow » sur le canevas (demande PO).
+            await expect(canvasOf(page).getByRole("link", { name: /React Flow/i })).toHaveCount(0)
+            await expect(canvasOf(page).getByText(/React Flow/i)).toHaveCount(0)
             await expect(page.getByRole("link", { name: "Mes histoires" })).toHaveAttribute("href", "/studio")
         })
 
