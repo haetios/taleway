@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 /**
  * LAB : vitrine du style retenu (référence visuelle de docs/DESIGN.md), conservée au cas où.
- * Overlay plein écran pour masquer le Header/Footer du layout racine sans le modifier.
+ * Overlay plein écran (fond blanc, défilement propre au lab) ; hors du groupe (client), donc sans Header/Footer.
  */
 export default function LabLayout({ children }: LayoutProps<"/lab">) {
     return (

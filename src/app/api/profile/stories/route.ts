@@ -1,9 +1,9 @@
 import { db } from "@/db";
-import { profiles, stories, StoryStatus } from "@/db/schema";
+import { profiles } from "@/db/schema";
 import { s200, s404 } from "@/lib/responses";
 import { getUserFromSupabase } from "@/lib/supabase";
-import { storyWithoutGraph } from "@/types/story-without-graph";
-import { and, eq, ne } from "drizzle-orm";
+import { listOwnStories } from "@/services/own-stories";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -19,16 +19,8 @@ export async function GET() {
         return s404()
     }
 
-    // Récupération de tous les livres (hors archive)
-    const storyList = await db
-        .select(storyWithoutGraph)
-        .from(stories)
-        .where(
-            and(
-                eq(stories.profileId, profile.id),
-                ne(stories.status, StoryStatus.archived)
-            )
-        )
+    // Ses histoires (hors archive), plus récemment modifiée d'abord
+    const storyList = await listOwnStories(profile.id)
 
     return s200(storyList)
 }

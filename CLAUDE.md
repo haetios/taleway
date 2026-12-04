@@ -18,9 +18,11 @@ scripts/               gen-icons.ts (registre d'icônes), db-clean.ts (`pnpm db:
 supabase/              config.toml (auth OTP, gabarits, double confirmation email), templates/*.html
 src/
   app/
-    layout.tsx         layout racine (Header, Footer, ToastProvider)
-    (client)/          pages : page.tsx (accueil/catalogue), auth/, settings/, author/[username]/ (servie à /@pseudo),
-                       library/, legal/ privacy/ terms/ (pages légales), studio/, studio/[id]/, read/[slug]/ (« Bientôt »)
+    layout.tsx         layout racine (polices, ToastProvider) ; not-found.tsx = 404 générique (remet Header/Footer)
+    (client)/          pages du site, layout.tsx (Header, <main>, Footer) : page.tsx (accueil/catalogue), auth/, settings/,
+                       author/[username]/ (servie à /@pseudo), library/, legal/ privacy/ terms/, studio/ (Mes histoires),
+                       read/[slug]/ (« Bientôt »)
+    (studio)/          pleine fenêtre, sans header/footer : studio/[slug]/ (canevas)
     api/               route.ts REST : auth/ (OTP, verify, profile, logout, oauth, callback), story/, story/[slug]/,
                        profile/ ([id], settings, email, email/verify, stories), bookmark/, bookmark/[slug]/
     lab/               vitrines : /lab/ui (composants), /lab/taleway (référence visuelle), /lab/story (prototype studio/lecteur)
@@ -31,14 +33,16 @@ src/
     catalog/           accueil : Catalog (serveur), StoryGrid (scroll infini), StoryCard
     settings/          /settings : SettingsNav, ProfileCard, EmailCard, DangerZone
     library/           /library : LibraryList (cartes, « Retirer » + modale)
+    studio/            NewStoryButton (/studio) ; canvas/ : StudioEditor (xyflow), nodes, edges, flow (graphe ↔ xyflow),
+                       useAutosave, useHistory, SaveStatus
     legal/             LegalPage (gabarit des pages légales, adresse de contact, date de mise à jour)
   proxy.ts             /@pseudo → /author/[username] (pseudo vérifié ici : vrai 404 si inconnu)
   db/                  index.ts (client Drizzle), schema.ts (tables, enums)
   lib/                 api-client (front), supabase (clients serveur/admin, cookies), session (getCurrentUser),
                        responses (problem+json), rate-limit, search-query (?q=), story-categories, author-href,
                        user-messages (erreurs UI communes), cn…
-  services/            logique métier : story-catalog, story-edition, account-settings, email-change, author-profile, library
-  story/               moteur du graphe (pur, serveur + client) : format, schema (zod), create, diagnostics
+  services/            logique métier : story-catalog, story-edition, own-stories, account-settings, email-change, author-profile, library
+  story/               moteur du graphe (pur, serveur + client) : format, schema (zod), create, diagnostics, edit, describe
   validations/         rules/ (règles zod atomiques), schemas/ (composites)
   types/               types partagés (story-without-graph)
 tests/
@@ -95,6 +99,7 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 - **Pages légales** : `LegalPage` / `LegalSection` / `ContactLink` (`src/components/legal/LegalPage.tsx`) ; date de mise à jour et adresse de contact centralisées dans ce fichier. Tout nouveau prestataire ou traitement de données → mettre à jour `/privacy`.
 - **Session côté affichage** : `getCurrentUser()` (`src/lib/session.ts`) → `{ id, username | null }` ou null, à appeler dans un Server Component sous `<Suspense>` (cacheComponents). Après login/logout côté client : `router.refresh()` pour re-rendre le header.
 - **Graphe d'histoire** : spec `docs/STORY-GRAPH.md`, code `src/story/` (pur : ni React ni base). `graphRule` = `storyGraphSchema` (forme + intégrité → 400 ; clés inconnues retirées). Nouvelle histoire = `createStoryGraph()` (Début seul). Publication : `diagnose()` vide obligatoire, contrôlée dans `editOwnStory` (`services/story-edition.ts`, transaction + `FOR UPDATE`, état résultant) → 409. Tests : fixtures `tests/helpers/story-graph.ts` (publier = envoyer `publishableGraph()` avec `status`).
+- **Studio** : `/studio` = `listOwnStories` (`services/own-stories.ts`, partagé avec `GET /api/profile/stories`) ; canevas `/studio/[slug]` = `getStudioStory` (propriétaire, non archivée ; graphe illisible → `createStoryGraph()`). Le canevas garde l'état dans les nœuds/liens xyflow, en dérive le graphe (`toGraph`) et passe par `@/story/edit` (`createNode`, `connect`, `removeElements`) pour toute modification ; sauvegarde = `useAutosave` (PUT ~1 s, une requête à la fois). Nom accessible d'un nœud = `ariaLabel` xyflow (« Page Nouvelle page »), poignées « Entrée » / « Sortie ».
 
 ## Erreurs rencontrées & fixes (ne pas reproduire)
 
@@ -139,6 +144,7 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 32. **Tests e-mail E2E qui expirent en suite complète** (« Envoyer les codes » encore en chargement après 10 s) : avec ~7 workers Playwright, GoTrue local (envoi des mails) et `next dev` saturent. Fix : `workers: 4` dans `playwright.config.ts` (80/80, plus rapide). Ne pas augmenter les timeouts des tests.
 33. **Faille double confirmation d'email** : GoTrue compte DEUX validations du MÊME code comme la double confirmation (verify(nouvelle) ×2 → adresse changée sans le code de l'adresse actuelle). Fix : `profiles.email_change_confirmed` + réservation atomique (`claimSide`, services/email-change.ts) → 409 si l'adresse est déjà confirmée ; remis à null à chaque nouvelle demande et à l'aboutissement.
 34. **`next build` → « Cannot read properties of null (reading 'useContext') » sur `/_global-error`** : `NODE_ENV=development` hérité (`tsx --env-file=.env` charge le `NODE_ENV` de `.env`). Fix : ne pas passer `--env-file` aux scripts qui lancent `next` ; Next charge `.env` lui-même.
+35. **`tsc` : « Cannot find module '…/[id]/page.js' » dans `.next/types/validator.ts` après suppression/renommage d'une route** : types de routes d'un ancien `next build`. Fix : `npx next typegen` (régénère les types), pas de modification du code.
 
 ## Entretien de ce fichier (rôle de l'agent)
 

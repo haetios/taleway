@@ -157,9 +157,11 @@ Gabarit commun (`src/components/legal/LegalPage.tsx`) : fil d'Ariane, H1 (« Men
 - **CGV** : plus tard, avec les histoires payantes.
 - Texte à revoir à chaque nouveau traitement de données ou prestataire (paiement, statistiques, newsletter…).
 
+### Page introuvable (404)
+URL inconnue : statut 404, header et footer du site, H1 « Page introuvable », « Cette page n'existe pas ou a été déplacée. », bouton « Explorer les histoires » → `/` (`src/app/not-found.tsx`).
+
 ### Pages à venir — « Bientôt » (décidé par le PO le 2026-12-03)
-`/studio`, `/studio/{id}`, `/read/{slug}` en attendant leur construction : H1 (« Studio », « Lecteur »), « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`.
-- Studio (`/studio` et `/studio/{id}`) : « Le studio d'écriture arrive bientôt : tu pourras y créer tes romans interactifs. »
+`/read/{slug}` en attendant sa construction : H1 « Lecteur », « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`. (`/studio` et `/studio/{slug}` : construits, voir « Studio ».)
 - Lecteur : « La lecture des histoires arrive bientôt. »
 
 ### Connexion / inscription
@@ -180,6 +182,36 @@ Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, s�
   - *Variables* : nom (mono), type (nombre / booléen / texte), valeur initiale, visible par le lecteur, erreur de doublon.
   - *Déclencheurs* : cartes « QUAND … ALORS … » avec interrupteur d'activation.
 - Mapping des variables CSS xyflow → tokens : `.react-flow` dans `globals.css`.
+
+#### Étape « canevas » (décisions PO 2026-12-04)
+Construite avant le panneau latéral : on crée, place, relie, déplace et supprime ; le contenu (textes, libellés,
+conditions) s'éditera dans le panneau à l'étape suivante.
+- **`/studio` — Mes histoires** (liste minimale) : H1 « Mes histoires », bouton « Nouvelle histoire » → modale (champ
+  « Titre », « Créer ») → crée l'histoire (Début seul) et ouvre son canevas. Liste de mes histoires non archivées, plus
+  récemment modifiée d'abord : titre (lien vers `/studio/{slug}`), statut (« Brouillon » / « Publiée »), « Modifiée le
+  3 déc. 2026 ». Vide : « Tu n'as pas encore d'histoire. » Déconnecté ou sans pseudo : invitation « Connecte-toi pour
+  écrire tes histoires. » + « Se connecter ». Erreurs de création sous le champ : titre déjà pris (409), trop de
+  créations (429). Couverture, résumé, suppression : plus tard.
+- **`/studio/{slug}` — canevas** (pleine fenêtre, sans header ni footer du site) : histoire de l'utilisateur
+  connecté uniquement ; inconnue, archivée ou d'un autre auteur → « Histoire introuvable » + lien « Mes histoires »
+  (déconnecté : invitation à se connecter). Graphe stocké illisible (ancien `{}`) → ouvert comme une histoire neuve.
+- Barre supérieure : « Mes histoires », titre, état de sauvegarde, Annuler / Rétablir. « Tester » et « Publier »
+  arrivent avec le lecteur et les réglages de l'histoire.
+- **Sauvegarde automatique** ~1 s après la dernière modification (déplacement compris) : « Enregistrement… » →
+  « Enregistré » (puis « il y a N min ») ; échec → « Non enregistré » + « Réessayer ». Histoire publiée rendue non
+  publiable (409) → « Non enregistré : une histoire publiée doit rester complète ». Quitter la page avec une
+  modification non enregistrée → confirmation du navigateur.
+- Création : barre d'outils (Page `P`, Fin `F`, Aiguillage `A`, Note `N`) → placement au clic (voir plus haut), outil à usage unique (désactivé après la pose), `Échap` annule. Valeurs
+  par défaut : page « Nouvelle page » (un paragraphe vide), fin « Nouvelle fin » (neutre), aiguillage « Aiguillage »,
+  note vide.
+- Liens : glisser d'une poignée de sortie vers un nœud. Le type découle de la source (Début → `next`, page → choix
+  « Nouveau choix », aiguillage → sortie, qui devient le « sinon » si l'aiguillage n'en a pas encore). Liens interdits
+  refusés (règles de `docs/STORY-GRAPH.md`) ; un nouveau lien du Début remplace l'ancien. Lâché dans le vide depuis
+  une page, le Début ou un aiguillage → nouvelle page à cet endroit, reliée.
+- Suppression : `Suppr` / `Retour arrière` sur la sélection (nœuds et liens) ; supprimer un nœud supprime ses liens ;
+  le Début ne se supprime pas. Annuler / Rétablir : boutons et `Ctrl Z` / `Ctrl Maj Z` / `Ctrl Y`.
+- Alertes : les diagnostics du moteur (icône sur le nœud concerné + compteur dans le badge de stats).
+- Écran de moins de 1024 px : « Le studio s'utilise sur un écran plus large. » + lien « Mes histoires ».
 
 ### Lecteur
 - Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page (sauvegarde automatique), bouton du compagnon, interrupteur « Debug ». **Pas de barre de progression** (décision PO 2026-12-03).
@@ -202,7 +234,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - [x] Menu déroulant interactif `Dropdown` (clic extérieur, Échap/Tab, flèches) — reste : filtre + action « Créer… » pour le studio
 - [x] Header flottant + Footer (`src/components/layout/`) + menu mobile — reste : notifications (pas d'API)
 - [ ] Carte d'histoire
-- [ ] Studio : nœud, arête « choix », barre d'outils, panneau + rail
+- [x] Studio : nœuds, liens, barre d'outils, canevas (`src/components/studio/canvas/`) — reste : panneau + rail
 - [ ] Lecteur + panneau debug
 
 ## 7. Pages prioritaires (ordre du TODO)

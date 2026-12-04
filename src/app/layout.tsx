@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
 import { ToastProvider } from "@/components/ui/Toast";
 
 // Polices : voir docs/DESIGN.md §3
@@ -33,11 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col">
-        <ToastProvider>
-          <Header />
-          <main className="flex-1 flex flex-col">{children}</main>
-          <Footer />
-        </ToastProvider>
+        {/* Header / Footer : dans (client)/layout.tsx ; le canevas du studio, (studio)/, est en pleine fenêtre */}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

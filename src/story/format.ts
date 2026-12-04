@@ -147,3 +147,20 @@ export const GRAPH_LIMITS = {
     imageAltLength: 500,
     noteLength: 5000,
 } as const
+
+// ----------------------------------------------------------------- Libellés (studio, lecteur)
+
+export const NODE_TYPE_LABELS: Record<StoryNodeType, string> = {
+    start: 'Début',
+    page: 'Page',
+    end: 'Fin',
+    router: 'Aiguillage',
+    note: 'Note',
+}
+
+export const END_KIND_LABELS: Record<EndKind, string> = {
+    victory: 'Victoire',
+    defeat: 'Défaite',
+    neutral: 'Neutre',
+    secret: 'Secrète',
+}

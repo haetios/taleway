@@ -1,8 +1,8 @@
 /**
- * Pages « Bientôt » (décision PO 2026-12-03, docs/DESIGN.md §5 « Pages à venir ») : /studio, /studio/{id}
- * et /read/{slug} en attendant leur construction (/library est construite : tests/e2e/library.spec.ts). Chacune répond 200 (ni 404, ni 500) et affiche
- * un H1, « Bientôt disponible. », une phrase et le bouton « Explorer les histoires » → `/`.
- * Visiteur déconnecté : ces pages sont publiques le temps qu'elles soient vides.
+ * Pages « Bientôt » (décision PO 2026-12-03, docs/DESIGN.md §5 « Pages à venir ») : /read/{slug} en attendant
+ * sa construction (/library : tests/e2e/library.spec.ts ; /studio et /studio/{slug} : tests/e2e/studio.spec.ts).
+ * Elle répond 200 (ni 404, ni 500) et affiche un H1, « Bientôt disponible. », une phrase et le bouton
+ * « Explorer les histoires » → `/`. Visiteur déconnecté : publique le temps qu'elle soit vide.
  */
 
 import { expect, test, type Page } from "@playwright/test"
@@ -10,9 +10,6 @@ import { expect, test, type Page } from "@playwright/test"
 const main = (page: Page) => page.getByRole("main")
 
 const PAGES = [
-    { path: "/studio", title: "Studio", sentence: "Le studio d'écriture arrive bientôt : tu pourras y créer tes romans interactifs." },
-    // Hypothèse : la page d'une histoire du studio reprend la page Studio (à confirmer, cf. rapport)
-    { path: "/studio/123", title: "Studio", sentence: "Le studio d'écriture arrive bientôt : tu pourras y créer tes romans interactifs." },
     { path: "/read/un-slug", title: "Lecteur", sentence: "La lecture des histoires arrive bientôt." },
 ]
 
@@ -41,13 +38,13 @@ test.describe("Pages « Bientôt »", () => {
         await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Explorer", exact: true })).toBeVisible()
     })
 
-    test("« Créer une histoire » du header mène à une page Studio fonctionnelle (pas d'erreur)", async ({ page }) => {
+    test("« Créer une histoire » du header mène à « Mes histoires » (/studio, plus « Bientôt »)", async ({ page }) => {
         await page.goto("/")
         const create = page.getByRole("banner").getByRole("link", { name: "Créer une histoire" }).filter({ visible: true })
 
         await create.click()
 
         await expect(page).toHaveURL((url) => url.pathname === "/studio")
-        await expect(main(page).getByRole("heading", { level: 1, name: "Studio", exact: true })).toBeVisible()
+        await expect(main(page).getByRole("heading", { level: 1, name: "Mes histoires", exact: true })).toBeVisible()
     })
 })

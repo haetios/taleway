@@ -552,6 +552,7 @@ paths:
   /api/profile/stories:
     get:
       summary: Lister ses histoires (brouillons inclus, archivées exclues)
+      description: Plus récemment modifiée d'abord (`updatedAt` décroissant).
       tags: [Profile]
       security:
         - cookieAuth: []
