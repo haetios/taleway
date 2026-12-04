@@ -46,3 +46,5 @@ Les ADR 0001 à 0006 (octobre 2026) ont été reconstitués a posteriori depuis 
 | [0033](0033-registre-des-decisions.md) | Registre des décisions (ADR) | 2026-12-04 | Acceptée |
 | [0034](0034-instructions-agents-divulgation-progressive.md) | Instructions des agents en divulgation progressive | 2026-12-04 | Acceptée |
 | [0035](0035-reviewers-acces-terminal.md) | Accès des reviewers au terminal (test-reviewer sans Bash, code-reviewer bridé) | 2026-12-04 | Acceptée |
+| [0036](0036-petits-changements-sans-tests.md) | Petits changements sans nouveaux tests | 2026-12-04 | Acceptée |
+| [0037](0037-bilan-de-fin-de-tache.md) | Une session par tâche, bilan de fin de tâche | 2026-12-04 | Acceptée |

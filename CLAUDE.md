@@ -36,7 +36,7 @@ TODO.md           roadmap du PO — ne jamais modifier
 - **Jamais trancher seul une question produit / UX** : AskUserQuestion au PO. Contester une demande incohérente.
 - **Jamais modifier un test du test-writer pour le faire passer** (erreur de test avérée → le test-writer corrige, signalé au code-reviewer).
 
-## Équipe et boucle TDD (obligatoire pour toute modification de code)
+## Équipe et boucle TDD (obligatoire pour toute modification de code, sauf petit changement)
 
 PO (humain : décide, valide, commite) · lead dev (session principale : code propre, maintenable, documenté pour qu'un autre dev reprenne) · `test-writer` (Sonnet, high : écrit les tests AVANT le code, seulement dans `tests/`) · `test-reviewer` (Sonnet, medium : relit les tests seuls) · `code-reviewer` (Opus, medium : review finale ; Bash bridé par le hook `.claude/hooks/reviewer-bash-guard.mjs`). Type d'agent pas encore chargé → `general-purpose` avec le même model/effort, à qui on demande d'appliquer `.claude/agents/<nom>.md`.
 
@@ -47,7 +47,11 @@ PO (humain : décide, valide, commite) · lead dev (session principale : code pr
 5. **Vérifier** : `npx tsc --noEmit -p .`, `pnpm -s lint <chemins>`, tests ciblés, puis **une** passe `pnpm test:prod` ; `pnpm db:clean` après chaque passage.
 6. **Review finale** : `code-reviewer` (demande citée, résumé, fichiers, résultats des tests).
 7. **Itérer** : REFUSÉ → corriger et relancer le même reviewer (SendMessage). **3 refus max par review** (tests et finale comptés à part), puis arbitrage du PO. Les 🟡 ne relancent jamais de cycle.
-8. **Présenter au PO** après APPROUVÉ : résumé, tests, points traités, limites, message de commit. Attendre son feu vert.
+8. **Présenter au PO** après APPROUVÉ : résumé, tests, points traités, limites, message de commit, puis le **bilan de fin de tâche** (ci-dessous). Attendre son feu vert.
+
+**Petit changement** (ADR 0036) : aucun comportement nouveau ni modifié (libellé, style, doc, config, renommage). Pas de test ni de test-reviewer : implémenter → `tsc` + `lint` + tests existants concernés → `code-reviewer` → présenter. L'annoncer au PO dès le départ (« petit changement ») ; au moindre doute, boucle complète.
+
+**Bilan de fin de tâche** (ADR 0037, une session par tâche) : après le message de commit, « Reste à faire », par ordre de priorité. Sources **uniquement** : `TODO.md` (dans son ordre), suites prévues par un ADR, ce que le PO a reporté pendant la session. Jamais d'invention : un constat du lead dev (bug vu en passant…) va à part, en « À soumettre au PO », sans priorité. Pour chaque élément : un message prêt à coller pour une nouvelle session (objectif, décisions déjà prises, fichiers et docs à lire, questions ouvertes).
 
 Revues = checklist binaire ✅/❌ (T1–T10, C1–C16 dans `.claude/agents/`) ; REFUSÉ seulement avec preuve.
 

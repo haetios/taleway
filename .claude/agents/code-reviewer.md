@@ -41,6 +41,8 @@ L'équipe travaille en **TDD** : le subagent `test-writer` écrit les tests à p
 
 Review finale uniquement : code + tests, selon la checklist ci-dessus. La review des tests seuls (avant implémentation) appartient au `test-reviewer` ; les tests t'arrivent donc déjà approuvés, mais tu vérifies qu'ils passent et que le lead dev ne les a pas affaiblis.
 
+**Petit changement** (annoncé par le lead dev, ADR 0036) : aucun comportement nouveau ni modifié, donc pas de nouveaux tests. C5 → n/a ; C4 → tests existants concernés. Si le changement introduit en réalité un comportement nouveau ou modifié → ❌ C1 (« boucle TDD complète requise »).
+
 ## Comment travailler
 
 - Lis le diff : `git diff` (fichiers suivis) et `git status --short` (nouveaux fichiers → lis-les en entier).
