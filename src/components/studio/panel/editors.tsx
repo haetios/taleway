@@ -110,7 +110,7 @@ export function ConditionsEditor(
                                         {ops.map((op) => <option key={op} value={op}>{COMPARISON_LABELS[op]}</option>)}
                                     </Select>
                                     <ValueInput variable={variable} value={comparison.value} label="Valeur" onChange={(value) => update(g, c, { value })} />
-                                    <Button variant="ghost" size="sm" icon="x" aria-label="Retirer la condition" onClick={() => remove(g, c)} />
+                                    <Button variant="danger-ghost" size="sm" icon="x" aria-label="Retirer la condition" onClick={() => remove(g, c)} />
                                 </div>
                             )
                         })}
@@ -163,7 +163,7 @@ export function EffectsEditor({ effects, variables, onChange }: { effects: Effec
                             {ops.map((op) => <option key={op} value={op}>{EFFECT_LABELS[op]}</option>)}
                         </Select>
                         <ValueInput variable={variable} value={effect.value} label="Valeur" onChange={(value) => update(i, { value })} />
-                        <Button variant="ghost" size="sm" icon="x" aria-label="Retirer l'effet" onClick={() => onChange(effects.filter((_, index) => index !== i))} />
+                        <Button variant="danger-ghost" size="sm" icon="x" aria-label="Retirer l'effet" onClick={() => onChange(effects.filter((_, index) => index !== i))} />
                     </div>
                 )
             })}
@@ -207,7 +207,7 @@ export function BlocksEditor(
                                         <Button variant="ghost" size="sm" icon="chevron-up" aria-label="Monter" disabled={index === 0} onClick={() => move(index, -1)} />
                                         <Button variant="ghost" size="sm" icon="chevron-down" aria-label="Descendre" disabled={index === blocks.length - 1} onClick={() => move(index, 1)} />
                                         <Button
-                                            variant="ghost"
+                                            variant="danger-ghost"
                                             size="sm"
                                             icon="trash-2"
                                             aria-label={block.type === 'text' ? 'Supprimer le paragraphe' : "Supprimer l'image"}
@@ -233,7 +233,8 @@ export function BlocksEditor(
                     })}
                 </ol>
             )}
-            <div className="flex gap-2">
+            {/* Rien n'est coupé : les boutons passent à la ligne si besoin (retour du PO 2026-12-04) */}
+            <div className="flex flex-wrap gap-2">
                 <Button
                     variant="secondary"
                     size="sm"

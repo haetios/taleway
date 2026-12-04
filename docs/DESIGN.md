@@ -177,7 +177,7 @@ Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, s�
 - **Clic droit = menu contextuel** (`menu`, décision PO 2026-12-04) : sur le canevas « Nouvelle page ici », « Nouvelle fin ici », « Nouvel aiguillage ici », « Nouvelle note ici » (posé à l'endroit du clic) ; sur un nœud ou un lien « Ouvrir dans le panneau », « Supprimer » (rien à supprimer pour le Début). `Échap` ou clic ailleurs ferme le menu. Dupliquer / copier-coller : plus tard.
 - **Placement des nouveaux nœuds** (décision PO 2026-12-03) : l'auteur choisit l'emplacement. Bouton ou raccourci → aperçu en pointillés qui suit le curseur, clic sur le canevas pour poser, `Échap` pour annuler. « Nouvelle page » depuis le panneau d'une page : même placement, puis relié par un nouveau choix. Un lien lâché dans le vide crée la page à cet endroit.
 - Zoom en bas à gauche, minimap en bas à droite (170×110, nœuds colorés par type), badge de stats en haut à droite (pages, choix, alertes « page sans issue »).
-- **Panneau latéral droit** (400 px) avec **rail d'icônes** (48 px, info-bulles, indicateur actif de 3 px) : Page, Choix, Variables, Déclencheurs | Sons, Apparence | Réduire le panneau, Réglages de l'histoire.
+- **Panneau latéral droit** (400 px) avec **rail d'icônes** (48 px, info-bulles, indicateur actif de 3 px) : Réduire le panneau (en haut) | Page, Choix, Variables, Déclencheurs | Sons, Apparence | Réglages de l'histoire.
   - *Page* : type + numéro, titre éditable, blocs de contenu réordonnables (paragraphe avec variables `{{nom}}` surlignées — accolades doublées (décision PO 2026-12-03) : une accolade simple reste du texte, image avec texte alternatif, son avec interrupteur « Boucle »), boutons d'ajout (Texte / Image / Son), liste des choix sortants (cible, badges condition/effet). Pied : Supprimer (danger fantôme), Tester d'ici.
   - *Choix* : texte du choix, cible, conditions d'affichage (groupe « Toutes ces conditions » ; groupes séparés par « OU »), effets quand le lecteur choisit (`=`, `+=`, `-=`).
   - *Variables* : nom (mono), type (nombre / booléen / texte), valeur initiale, visible par le lecteur, erreur de doublon.
@@ -219,7 +219,7 @@ Périmètre : panneau « Élément » + onglet « Variables » + `{{nom}}` véri
 médias (images et sons **téléversés**, Supabase Storage), déclencheurs (**règles globales** « QUAND une condition
 devient vraie, ALORS aller à un nœud / modifier une variable »), réglages de l'histoire, « Tester d'ici ».
 - Panneau à droite du canevas (400 px de contenu, `complementary` « Panneau ») + rail à sa gauche (`navigation` « Panneaux ») : « Réduire le panneau » / « Ouvrir le panneau » **en haut** (décision PO 2026-12-04), puis « Élément »,
-  « Variables », puis « Réduire le panneau » / « Ouvrir le panneau » (`aria-pressed` sur l'onglet actif).
+  « Variables » (`aria-pressed` sur l'onglet actif).
 - Élément = la sélection du canevas (un nœud ou un lien ; sinon aide « Sélectionne un élément »). Titre du panneau
   (H2) = titre de l'élément ; pied : « Supprimer la page / la fin / l'aiguillage / la note / le choix / la sortie »
   (rien pour le Début).

@@ -110,7 +110,7 @@ export function VariablesPanel() {
                                         <span className="text-xs">Visible par le lecteur</span>
                                     </Switch>
                                     <Button
-                                        variant="ghost"
+                                        variant="danger-ghost"
                                         size="sm"
                                         icon="trash-2"
                                         aria-label="Supprimer la variable"

@@ -9,7 +9,7 @@ import "@xyflow/react/dist/style.css"
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react"
 import { Button } from "@/components/ui/Button"
 import { Icon, type IconName } from "@/components/ui/Icon"
-import { Tooltip } from "@/components/ui/Overlay"
+import { MenuItem, Tooltip } from "@/components/ui/Overlay"
 import { cn } from "@/lib/cn"
 import { diagnose, type DiagnosticCode } from "@/story/diagnostics"
 import { canConnect, connect, createNode, removeElements, type AddableNodeType } from "@/story/edit"
@@ -19,7 +19,8 @@ import { PanelContext, type PanelActions } from "../panel/context"
 import type { Selection } from "../panel/ElementPanel"
 import { SidePanel, type PanelTab } from "../panel/SidePanel"
 import { variableNameError } from "../panel/VariablesPanel"
-import { CanvasContext, type CanvasContextValue } from "./context"
+import { CanvasContext, type CanvasContextValue, type CanvasTarget } from "./context"
+import { ContextMenu } from "./ContextMenu"
 import { DIAGNOSTIC_LABELS } from "./diagnostic-labels"
 import { edgeTypes } from "./edges"
 import { MARKER, nodeLabel, nodeTitle, toFlowEdge, toFlowNode, toGraph, type FlowEdge, type FlowNode } from "./flow"
@@ -31,7 +32,7 @@ import { useHistory } from "./useHistory"
 /**
  * Studio (docs/DESIGN.md §5 « Studio », étapes « canevas » et « panneau latéral ») : placement des nœuds au clic,
  * liens par glisser-déposer, suppression, panneau d'édition (élément sélectionné, variables), annuler / rétablir,
- * alertes du moteur, sauvegarde automatique.
+ * alertes du moteur, sauvegarde automatique, souris et menu contextuel (ADR 0028).
  * L'état vit dans les nœuds / liens xyflow + les variables ; le graphe (`toGraph`) en est dérivé pour les règles du
  * moteur (`@/story/edit`, `@/story/diagnostics`) et l'enregistrement. Toute modification produit un nouveau graphe,
  * appliqué par `apply` (une étape d'annulation par `commit`).
@@ -47,13 +48,19 @@ export function StudioEditor({ slug, title, graph }: { slug: string, title: stri
 type Snapshot = { nodes: FlowNode[], edges: FlowEdge[], variables: Variable[] }
 /** Placement en cours (décision PO 2026-12-03 : l'auteur choisit où poser un nouveau nœud) ; `from` : à relier depuis ce nœud. */
 type Placing = { type: AddableNodeType, from?: string }
+/** Menu contextuel ouvert (`x`, `y` : point du clic à l'écran) : sur le canevas (`at` : ce point dans le graphe) ou sur un élément. */
+type ContextMenuState = { x: number, y: number, target: { kind: 'pane', at: Position } | CanvasTarget }
 
-const TOOLS: { type: AddableNodeType, label: string, icon: IconName, key: string }[] = [
-    { type: 'page', label: 'Page', icon: 'file-text', key: 'P' },
-    { type: 'end', label: 'Fin', icon: 'flag', key: 'F' },
-    { type: 'router', label: 'Aiguillage', icon: 'git-branch', key: 'A' },
-    { type: 'note', label: 'Note', icon: 'sticky-note', key: 'N' },
+/** `here` : entrée du menu contextuel du canevas qui pose ce nœud au point du clic. */
+const TOOLS: { type: AddableNodeType, label: string, here: string, icon: IconName, key: string }[] = [
+    { type: 'page', label: 'Page', here: 'Nouvelle page ici', icon: 'file-text', key: 'P' },
+    { type: 'end', label: 'Fin', here: 'Nouvelle fin ici', icon: 'flag', key: 'F' },
+    { type: 'router', label: 'Aiguillage', here: 'Nouvel aiguillage ici', icon: 'git-branch', key: 'A' },
+    { type: 'note', label: 'Note', here: 'Nouvelle note ici', icon: 'sticky-note', key: 'N' },
 ]
+
+/** Premier champ de saisie du panneau : il prend le focus au double-clic sur un élément. */
+const FIRST_FIELD = 'aside[aria-label="Panneau"] :is(input:not([type="hidden"]), textarea, select):not(:disabled)'
 
 const PLACING_HINT: Record<AddableNodeType, string> = { page: 'la page', end: 'la fin', router: "l'aiguillage", note: 'la note' }
 
@@ -79,6 +86,9 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
     /** Position du curseur dans le canevas (aperçu du nœud à placer) */
     const [ghost, setGhost] = useState<{ x: number, y: number } | null>(null)
     const [alertsOpen, setAlertsOpen] = useState(false)
+    const [menu, setMenu] = useState<ContextMenuState | null>(null)
+    /** Demande de focus sur le premier champ du panneau (incrémentée à chaque double-clic) */
+    const [focusRequest, setFocusRequest] = useState(0)
 
     const graph = useMemo(() => toGraph({ ...initialGraph, variables }, nodes, edges), [initialGraph, variables, nodes, edges])
     const latestGraph = useRef(graph)
@@ -221,6 +231,44 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
         return false
     }, [apply, commit])
 
+    // ------------------------------------------------------------- Souris : double-clic, clic droit (ADR 0028)
+
+    /** Sélectionne l'élément, ouvre le panneau (onglet Élément) et met le focus sur son premier champ. */
+    const openInPanel = useCallback((target: CanvasTarget) => {
+        if (target.kind === 'node') selectNode(target.id)
+        else selectEdge(target.id)
+        setCollapsed(false)
+        setFocusRequest((count) => count + 1)
+    }, [selectNode, selectEdge])
+
+    // Après le rendu du panneau sur l'élément : focus sur son premier champ (« Titre », « Texte du choix »…)
+    useEffect(() => {
+        if (focusRequest === 0) return
+        const frame = requestAnimationFrame(() => document.querySelector<HTMLElement>(FIRST_FIELD)?.focus())
+        return () => cancelAnimationFrame(frame)
+    }, [focusRequest])
+
+    const openMenu = useCallback((event: ReactMouseEvent | MouseEvent, target: ContextMenuState['target']) => {
+        event.preventDefault()
+        setPlacing(null)
+        setGhost(null)
+        setAlertsOpen(false)
+        setMenu({ x: event.clientX, y: event.clientY, target })
+    }, [])
+
+    /** Menu contextuel du canevas : point du clic dans le graphe, curseur sur l'en-tête du nœud posé (comme le placement). */
+    const openPaneMenu = useCallback((event: ReactMouseEvent | MouseEvent) => {
+        const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
+        openMenu(event, { kind: 'pane', at: { x: at.x - PLACE_OFFSET.x, y: at.y - PLACE_OFFSET.y } })
+    }, [flow, openMenu])
+
+    /** « Supprimer » du menu contextuel : mêmes règles que `Suppr` (le Début reste, les liens d'un nœud partent avec lui). */
+    const removeTarget = useCallback((target: CanvasTarget) => {
+        const next = removeElements(latestGraph.current, target.kind === 'node' ? { nodeIds: [target.id] } : { edgeIds: [target.id] })
+        commit()
+        apply(next)
+    }, [apply, commit])
+
     function place(event: ReactMouseEvent) {
         if (!placing) return
         const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
@@ -260,8 +308,8 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
     }, [])
 
     const context: CanvasContextValue = useMemo(
-        () => ({ numbers, outCounts, warnings, variables, selectEdge }),
-        [numbers, outCounts, warnings, variables, selectEdge],
+        () => ({ numbers, outCounts, warnings, variables, selectEdge, openInPanel, openMenu }),
+        [numbers, outCounts, warnings, variables, selectEdge, openInPanel, openMenu],
     )
 
     // ------------------------------------------------------------- Panneau latéral
@@ -296,6 +344,22 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
             return draft === null ? rest : { ...rest, [variableId]: draft }
         }),
     }), [graph, numbers, commit, apply, selectNode, selectEdge, focusEdgeId, nameDrafts])
+
+    /** Entrées du menu contextuel : canevas = poser un nœud au point du clic ; élément = ouvrir, supprimer (pas le Début). */
+    function menuItems(target: ContextMenuState['target']) {
+        if (target.kind === 'pane') {
+            return TOOLS.map((tool) => (
+                <MenuItem key={tool.type} icon={tool.icon} onClick={() => addNode(tool.type, target.at)}>{tool.here}</MenuItem>
+            ))
+        }
+        const isStart = target.kind === 'node' && nodes.some((node) => node.id === target.id && node.type === 'start')
+        return (
+            <>
+                <MenuItem icon="pen-tool" onClick={() => openInPanel(target)}>Ouvrir dans le panneau</MenuItem>
+                {!isStart && <MenuItem icon="trash-2" danger onClick={() => removeTarget(target)}>Supprimer</MenuItem>}
+            </>
+        )
+    }
 
     const pageCount = nodes.filter((node) => node.type === 'page').length
     const choiceCount = edges.filter((edge) => edge.type === 'choice').length
@@ -358,13 +422,23 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
                                 setAlertsOpen(false)
                                 place(event)
                             }}
+                            onNodeDoubleClick={(_, node) => openInPanel({ kind: 'node', id: node.id })}
+                            onEdgeDoubleClick={(_, edge) => openInPanel({ kind: 'edge', id: edge.id })}
+                            onPaneContextMenu={openPaneMenu}
+                            onNodeContextMenu={(event, node) => openMenu(event, { kind: 'node', id: node.id })}
+                            onEdgeContextMenu={(event, edge) => openMenu(event, { kind: 'edge', id: edge.id })}
                             deleteKeyCode={['Delete', 'Backspace']}
-                            // Un seul outil (décision PO 2026-12-03) : glisser = déplacer le canevas, Maj + glisser = sélection
-                            // par zone, Maj + clic = sélection multiple, molette = zoom
-                            panOnDrag
-                            selectionKeyCode="Shift"
+                            // Souris (ADR 0028) : clic = sélection (Maj + clic = multiple), glisser dans le vide = sélection
+                            // par zone, clic molette glissé ou Espace + glisser = déplacer, molette = zoom, double-clic = panneau
+                            selectionOnDrag
+                            // Seuls le clic molette et Espace + glisser déplacent le canevas : pas de défilement automatique
+                            // quand le rectangle de sélection approche du bord
+                            autoPanOnSelection={false}
+                            panOnDrag={[1]}
+                            panActivationKeyCode="Space"
                             multiSelectionKeyCode="Shift"
                             zoomOnScroll
+                            zoomOnDoubleClick={false}
                             panOnScroll={false}
                             defaultEdgeOptions={{ markerEnd: MARKER }}
                             fitView
@@ -456,6 +530,12 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
                                     />
                                 )}
                             </>
+                        )}
+
+                        {menu && (
+                            <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+                                {menuItems(menu.target)}
+                            </ContextMenu>
                         )}
                     </div>
 

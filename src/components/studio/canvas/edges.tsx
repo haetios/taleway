@@ -10,8 +10,9 @@ import type { ChoiceFlowEdge, NextFlowEdge, RouteFlowEdge } from "./flow"
 
 /**
  * Liens du canevas : orthogonaux (smoothstep, rayon 12), flèche fermée. Choix = pastille cliquable au milieu
- * (conditionnel : pointillés + cadenas ou œil ; effet : éclair ; unique : ①) ; sortie d'aiguillage = pastille
- * « numéro · condition » ou « sinon » ; Début → premier nœud : trait simple. Clic sur une pastille = sélection.
+ * (icônes à gauche du libellé — conditionnel : pointillés + cadenas ou œil ; effet : éclair ; unique : ①) ; sortie d'aiguillage = pastille
+ * « numéro · condition » ou « sinon » ; Début → premier nœud : trait simple. Clic sur une pastille = sélection, double-clic = panneau,
+ * clic droit = menu contextuel (la pastille est hors du tracé : xyflow ne lui transmet pas ces événements).
  */
 
 function path(props: EdgeProps) {
@@ -26,7 +27,7 @@ function Pill(
     { id, x, y, selected, tone, label, title, children }:
     { id: string, x: number, y: number, selected: boolean, tone: 'choice' | 'route', label: string, title?: string, children: ReactNode }
 ) {
-    const { selectEdge } = useCanvas()
+    const { selectEdge, openInPanel, openMenu } = useCanvas()
     return (
         <EdgeLabelRenderer>
             <button
@@ -34,6 +35,8 @@ function Pill(
                 aria-label={label}
                 title={title}
                 onClick={() => selectEdge(id)}
+                onDoubleClick={() => openInPanel({ kind: 'edge', id })}
+                onContextMenu={(event) => openMenu(event, { kind: 'edge', id })}
                 style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
                 className={cn(
                     'nodrag nopan pointer-events-auto absolute inline-flex max-w-50 cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium shadow-sm transition-colors duration-150',
@@ -64,10 +67,11 @@ function ChoiceEdgeView(props: EdgeProps<ChoiceFlowEdge>) {
         <>
             <BaseEdge id={props.id} path={edgePath} markerEnd={props.markerEnd} style={conditional ? { strokeDasharray: '6 5' } : undefined} />
             <Pill id={props.id} x={labelX} y={labelY} selected={Boolean(props.selected)} tone="choice" label={label} title={title || undefined}>
+                {/* Toutes les icônes à gauche du libellé (retour du PO 2026-12-04) */}
                 {conditional && <Icon name={data.whenUnmet === 'hidden' ? 'eye' : 'lock'} size={11} className="shrink-0 text-warning" />}
-                <span className="truncate">{label}</span>
                 {data.effects.length > 0 && <Icon name="zap" size={11} className="shrink-0 text-accent" />}
                 {data.once && <span aria-hidden="true" className="shrink-0 font-mono text-[10px] text-muted">①</span>}
+                <span className="truncate">{label}</span>
             </Pill>
         </>
     )

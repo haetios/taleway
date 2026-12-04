@@ -101,10 +101,7 @@ function NodePanel({ node }: { node: StoryNode }) {
                         checked={node.data.showTitle}
                         onChange={(e) => change(updateNodeData<PageNode>(graph, node.id, { showTitle: e.target.checked }))}
                     >
-                        <span>
-                            <span className="block font-medium">Afficher le titre au lecteur</span>
-                            <span className="block text-xs text-muted">Sinon, il ne sert qu&apos;à te repérer dans le studio.</span>
-                        </span>
+                        <span className="font-medium">Afficher le titre au lecteur</span>
                     </Switch>
                     <Section title="Contenu">
                         <BlocksEditor blocks={node.data.blocks} variables={graph.variables} onChange={(blocks) => change(updateNodeData<PageNode>(graph, node.id, { blocks }), { key: `${node.id}:blocks` })} />
@@ -327,7 +324,7 @@ function ChoicePanel({ edge }: { edge: ChoiceEdge }) {
             <Switch className="justify-between" aria-label="Choix unique" checked={data.once} onChange={(e) => update({ once: e.target.checked })}>
                 <span>
                     <span className="block font-medium">Choix unique</span>
-                    <span className="block text-xs text-muted">Disparaît une fois pris (utile dans les boucles).</span>
+                    <span className="block text-xs text-muted">Disparaît une fois pris.</span>
                 </span>
             </Switch>
         </PanelFrame>

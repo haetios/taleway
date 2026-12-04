@@ -8,8 +8,8 @@ import { VariablesPanel } from "./VariablesPanel"
 
 /**
  * Panneau latéral du studio (docs/DESIGN.md §5, « Étape panneau latéral ») : rail d'icônes (48 px, `navigation`
- * « Panneaux ») + panneau (352 px, `complementary` « Panneau ») à droite du canevas. Le rail reste visible quand
- * le panneau est réduit.
+ * « Panneaux ») + panneau (400 px, `complementary` « Panneau ») à droite du canevas. Le rail reste visible quand
+ * le panneau est réduit ; « Réduire / Ouvrir le panneau » est son premier bouton (retour du PO 2026-12-04).
  */
 
 export type PanelTab = 'element' | 'variables'
@@ -44,15 +44,15 @@ export function SidePanel(
     return (
         <div className="flex h-full shrink-0 border-l border-border bg-surface">
             <nav aria-label="Panneaux" className="flex w-12 flex-col items-center gap-1.5 border-r border-border py-2.5">
+                {railButton(collapsed ? 'Ouvrir le panneau' : 'Réduire le panneau', 'panel-right-close', undefined, () => onCollapse(!collapsed))}
+                <span className="h-px w-6 bg-border" />
                 {TABS.map((item) => railButton(item.label, item.icon, !collapsed && tab === item.tab, () => {
                     onTab(item.tab)
                     onCollapse(false)
                 }))}
-                <span className="mt-auto" />
-                {railButton(collapsed ? 'Ouvrir le panneau' : 'Réduire le panneau', 'panel-right-close', undefined, () => onCollapse(!collapsed))}
             </nav>
             {!collapsed && (
-                <aside aria-label="Panneau" className="flex w-88 flex-col overflow-hidden">
+                <aside aria-label="Panneau" className="flex w-100 flex-col overflow-hidden">
                     {tab === 'element' ? <ElementPanel selection={selection} /> : <VariablesPanel />}
                 </aside>
             )}
