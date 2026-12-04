@@ -19,7 +19,7 @@ const ICONS = [
     'pen-tool', 'play', 'flag', 'file-text', 'git-branch', 'variable', 'zap', 'image', 'music', 'type', 'grip-vertical',
     'lock', 'unlock', 'cloud-check', 'bug', 'mouse-pointer-2', 'hand', 'sticky-note', 'panel-right-close', 'repeat',
     'volume-2', 'sparkles', 'maximize-2', 'scan', 'route', 'history', 'map-pin', 'layers', 'palette', 'ruler',
-    'square-mouse-pointer',
+    'square-mouse-pointer', 'braces',
     // Feedback
     'info', 'triangle-alert', 'circle-check', 'circle-x', 'loader-circle',
     // Marques (OAuth)

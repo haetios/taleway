@@ -255,6 +255,25 @@ devient vraie, ALORS aller à un nœud / modifier une variable »), réglages de
   pas de sous-texte sous « Afficher le titre au lecteur » ; sous-textes sans parenthèses (« Choix unique » :
   « Disparaît une fois pris. ») ; pastille d'un choix : toutes les icônes (condition, effet, unique) **à gauche** du libellé.
 
+#### Étape « texte conditionnel » (décisions PO 2026-12-04, ADR 0038)
+Écrire `{{si}}` dans les paragraphes (syntaxe : `docs/STORY-GRAPH.md` « Texte »).
+- **Accolades automatiques** : taper `{{` donne `{{|}}`, curseur au milieu (pas après `\`) ; taper `}}` juste devant
+  un `}}` passe par-dessus ; Retour arrière dans un `{{|}}` vide efface les quatre accolades. Texte sélectionné puis
+  `{{` : le texte est gardé après `{{|}}`.
+- **Autocomplétion** dès une lettre tapée entre `{{` et `}}` : liste sous le curseur (`listbox` « Suggestions » ;
+  le paragraphe garde son nom, avec `aria-autocomplete="list"`, `aria-controls` et `aria-activedescendant`), variables (« Variable · nombre / oui-non /
+  texte ») puis mots-clés (« Mot-clé ») : `si`, `sinon si`, `sinon`, `fin`, `et`, `ou`, `non`, `vrai`, `faux`.
+  Filtre par début de mot, sans tenir compte de la casse ni des accents. Alias anglais (`if`, `else if`, `else`,
+  `end`, `and`, `or`, `not`, `true`, `false`) → propose et insère le mot français. Flèches = naviguer, Entrée / Tab =
+  insérer, Échap = fermer, aucune suggestion = pas de liste. Choisir `si` insère `{{si |}}{{fin}}` (curseur après
+  « si ») ; si le `{{` avait été tapé sur une sélection, `{{fin}}` va après ce texte.
+- **Coloration** (calque `aria-hidden` posé sur le champ, dont le texte est transparent) : accolades, mots-clés et
+  opérateurs en indigo gras (contour du trait, pas de `font-weight` : les largeurs doivent rester celles du champ) ;
+  variables et valeurs en bleu ; texte normal inchangé. Rouge = erreurs seulement : morceau souligné en rouge ondulé et message court sous le
+  paragraphe (« {{si}} sans {{fin}} »…), relié au champ (`aria-describedby`). Alerte du nœud « Erreur de syntaxe dans
+  le texte » (`text-syntax-error`).
+- Aide sous les paragraphes : « Variable : `{{nom}}` · Condition : `{{si …}} … {{fin}}` ».
+
 ### Lecteur
 - Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page (sauvegarde automatique), bouton du compagnon, interrupteur « Debug ». **Pas de barre de progression** (décision PO 2026-12-03).
 - **Lecture page par page** ; sauvegarde automatique à chaque page (marque-page : nœud, variables, choix uniques pris).

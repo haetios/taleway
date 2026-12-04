@@ -3,12 +3,13 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/Button"
 import { Icon } from "@/components/ui/Icon"
-import { Input, Select, Textarea } from "@/components/ui/Input"
+import { Input, Select } from "@/components/ui/Input"
 import { defaultValue, newId } from "@/story/edit"
 import {
     GRAPH_LIMITS, NUMERIC_COMPARISON_OPS, NUMERIC_EFFECT_OPS,
     type Block, type Comparison, type ComparisonOp, type Conditions, type Effect, type EffectOp, type Variable, type VariableValue,
 } from "@/story/format"
+import { ConditionalTextarea } from "./ConditionalTextarea"
 
 /**
  * Éditeurs réutilisés par les panneaux : valeur typée, conditions (OU de groupes ET), effets, blocs de contenu.
@@ -178,10 +179,12 @@ export function EffectsEditor({ effects, variables, onChange }: { effects: Effec
 // ----------------------------------------------------------------- Blocs
 
 /**
- * Contenu d'une page ou d'une fin : paragraphes (« Paragraphe 1 », « Paragraphe 2 »…) réordonnables.
- * Image et Son : étape « médias » (téléversement), boutons désactivés d'ici là.
+ * Contenu d'une page ou d'une fin : paragraphes (« Paragraphe 1 », « Paragraphe 2 »…) réordonnables, écrits avec
+ * `{{nom}}` et `{{si}}` (`ConditionalTextarea`). Image et Son : étape « médias » (téléversement), désactivés d'ici là.
  */
-export function BlocksEditor({ blocks, onChange }: { blocks: Block[], onChange: (blocks: Block[]) => void }) {
+export function BlocksEditor(
+    { blocks, variables, onChange }: { blocks: Block[], variables: readonly Variable[], onChange: (blocks: Block[]) => void }
+) {
     const move = (index: number, delta: -1 | 1) => {
         const next = [...blocks]
         const [block] = next.splice(index, 1)
@@ -214,12 +217,12 @@ export function BlocksEditor({ blocks, onChange }: { blocks: Block[], onChange: 
                                 </div>
                                 <div className="p-2">
                                     {block.type === 'text' ? (
-                                        <Textarea
-                                            aria-label={label}
+                                        <ConditionalTextarea
+                                            label={label}
                                             value={block.text}
                                             maxLength={GRAPH_LIMITS.blockTextLength}
-                                            onChange={(e) => onChange(blocks.map((candidate) => (candidate.id === block.id ? { ...block, text: e.target.value } : candidate)))}
-                                            className="font-serif"
+                                            variables={variables}
+                                            onChange={(text) => onChange(blocks.map((candidate) => (candidate.id === block.id ? { ...block, text } : candidate)))}
                                         />
                                     ) : (
                                         <p className="truncate text-xs text-muted">{block.alt || block.src || 'Image'} — modifiable à l&apos;étape médias.</p>
@@ -243,7 +246,10 @@ export function BlocksEditor({ blocks, onChange }: { blocks: Block[], onChange: 
                 <Button variant="secondary" size="sm" icon="image" disabled title="Bientôt">Image</Button>
                 <Button variant="secondary" size="sm" icon="music" disabled title="Bientôt">Son</Button>
             </div>
-            <p className="text-xs text-muted">Variables dans le texte : <code className="font-mono text-primary-text">{'{{nom}}'}</code></p>
+            <p className="text-xs text-muted">
+                Variable : <code className="font-mono text-primary-text">{'{{nom}}'}</code> · Condition :{' '}
+                <code className="font-mono text-primary-text">{'{{si …}} … {{fin}}'}</code>
+            </p>
         </div>
     )
 }

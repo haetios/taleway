@@ -107,7 +107,7 @@ function NodePanel({ node }: { node: StoryNode }) {
                         </span>
                     </Switch>
                     <Section title="Contenu">
-                        <BlocksEditor blocks={node.data.blocks} onChange={(blocks) => change(updateNodeData<PageNode>(graph, node.id, { blocks }), { key: `${node.id}:blocks` })} />
+                        <BlocksEditor blocks={node.data.blocks} variables={graph.variables} onChange={(blocks) => change(updateNodeData<PageNode>(graph, node.id, { blocks }), { key: `${node.id}:blocks` })} />
                     </Section>
                     <OutList node={node} />
                 </PanelFrame>
@@ -125,7 +125,7 @@ function NodePanel({ node }: { node: StoryNode }) {
                         />
                     </Field>
                     <Section title="Contenu">
-                        <BlocksEditor blocks={node.data.blocks} onChange={(blocks) => change(updateNodeData<EndNode>(graph, node.id, { blocks }), { key: `${node.id}:blocks` })} />
+                        <BlocksEditor blocks={node.data.blocks} variables={graph.variables} onChange={(blocks) => change(updateNodeData<EndNode>(graph, node.id, { blocks }), { key: `${node.id}:blocks` })} />
                     </Section>
                 </PanelFrame>
             )

@@ -92,12 +92,13 @@ Un graphe enregistré est toujours **bien formé** ; il peut être incomplet (br
 | `page-without-exit` | page | page sans aucun choix sortant |
 | `router-without-default` | aiguillage | aiguillage sans sortie « sinon » |
 | `unreachable-node` | page / fin / aiguillage | inatteignable depuis le Début (arêtes suivies sans tenir compte des conditions) |
-| `unknown-variable` | page / fin | un bloc de texte contient `{{nom}}` sans variable de ce nom |
+| `unknown-variable` | page / fin | un bloc de texte nomme une variable inexistante (`{{nom}}` ou dans une condition `{{si}}`) |
+| `text-syntax-error` | page / fin | un bloc de texte a une erreur de syntaxe ou de type (voir « Texte ») |
 
 Les notes et le Début ne sont jamais « inatteignables ». Un graphe enregistré illisible (ancien `{}`) n'est pas
 publiable.
 
-## Texte : variables et conditions (décision PO 2026-12-04 — `{{nom}}` : étape panneau latéral ; `{{si}}` : étape suivante)
+## Texte : variables et conditions (décisions PO 2026-12-04, ADR 0022 et 0038)
 
 Dans un bloc de texte, tout ce qui est entre doubles accolades est de la logique ; une accolade simple reste du
 texte (`\{{` pour écrire `{{` littéralement).
@@ -120,6 +121,21 @@ Tu as {{si or >= 5}}beaucoup{{sinon si or > 0}}un peu{{sinon}}pas{{fin}} d'or.
 - Le texte référence les variables **par nom** : renommer une variable dans le studio réécrit ses occurrences.
 - Erreurs = **diagnostics** (brouillon enregistrable, publication refusée) : `text-syntax-error` (`si` sans `fin`,
   `sinon` orphelin, condition illisible) et `unknown-variable` (variable absente ou supprimée), sur le nœud concerné.
+- Types : `>=` `<=` `>` `<` seulement sur une variable nombre ; la valeur comparée a le type de la variable ; `[non]
+  variable` seulement sur une variable oui-non. Un écart est une `text-syntax-error`.
+- Module `@/story/text` : `tokenizeText` (morceaux pour la coloration), `checkText` (erreurs avec position et
+  message en français), `textVariables` et `renameInText` (couvrent aussi les conditions). L'évaluation (rendu au
+  lecteur) viendra avec le lecteur.
+- Messages d'erreur (affichés sous le paragraphe) : « {{si}} sans {{fin}} », « {{sinon}} sans {{si}} »,
+  « {{sinon si}} sans {{si}} », « {{fin}} sans {{si}} », « {{sinon si}} après {{sinon}} », « {{sinon}} en double »,
+  « {{ sans }} », « Expression vide », « Condition manquante », « Condition illisible », « Expression illisible »,
+  « Variable inconnue : nom », « « nom » n'est pas un nombre », « « nom » n'est pas un oui-non », « « nom » attend
+  un nombre / un oui-non / un texte ». `{{ }}` → « Expression vide » ; `{{si}}` nu → « Condition manquante » ;
+  condition incomplète ou mal formée (`{{si or >=}}`) → « Condition illisible » ; autre contenu hors `si`
+  (`{{or nom}}`) → « Expression illisible ». Variable inconnue dans une condition : une seule erreur, sans
+  vérification de type. Position d'une erreur = l'expression `{{…}}` entière (« {{ sans }} » : les deux accolades) ;
+  si imbriqué non fermé : erreur sur le `si` extérieur.
+- Chaque bloc de texte est vérifié seul : un `{{si}}` ne se ferme pas dans un autre bloc.
 
 ## Import Twine (à venir — architecture prévue)
 

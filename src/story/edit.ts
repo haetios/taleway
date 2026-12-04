@@ -176,7 +176,7 @@ function textBlocks(graph: StoryGraph): string[] {
         : []))
 }
 
-/** La variable apparaît-elle dans une condition, un effet ou un `{{nom}}` de texte ? */
+/** La variable apparaît-elle dans une condition, un effet, un `{{nom}}` ou une condition `{{si}}` du texte ? */
 export function isVariableUsed(graph: StoryGraph, variableId: string): boolean {
     const variable = graph.variables.find((candidate) => candidate.id === variableId)
     if (!variable) return false
@@ -187,7 +187,7 @@ export function isVariableUsed(graph: StoryGraph, variableId: string): boolean {
 }
 
 /**
- * Modifie une variable. Renommer réécrit ses `{{ancien}}` dans les textes (les conditions et effets la
+ * Modifie une variable. Renommer réécrit ses `{{ancien}}` et ses conditions `{{si}}` dans les textes (les conditions et effets la
  * référencent par id) ; changer de type remet `initial` à la valeur par défaut du type. Toucher au type
  * d'une variable utilisée est refusé (`null`) : ses conditions et effets deviendraient invalides.
  */

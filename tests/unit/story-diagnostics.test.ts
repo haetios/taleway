@@ -201,3 +201,70 @@ describe("diagnose — unknown-variable", () => {
     expect(unknown(withTexts("{{a}}", "{{b}}"))).toEqual(["unknown-variable:e1", "unknown-variable:p1"])
   })
 })
+
+// Étape « texte conditionnel » : variables nommées dans `{{si}}` et erreurs de syntaxe / de type du texte
+// (docs/STORY-GRAPH.md, « Diagnostics » et « Texte »).
+describe("diagnose — texte conditionnel {{si}}", () => {
+  const variables = () => [variable("v1", "or", "number", 0), variable("v2", "lanterne", "boolean", false), variable("v3", "nom", "text", "")]
+  /** Début → p1 → e1 ; chaque entrée de `pageTexts` est un bloc texte distinct de la page. */
+  const withTexts = (pageTexts: string[], endText: string | null = null, vars: Json[] = variables()) =>
+    graphOf(
+      [
+        startNode(),
+        pageNode("p1", { blocks: pageTexts.map((text, i) => ({ id: `b${i}`, type: "text", text })) }),
+        endNode("e1", { blocks: endText === null ? [] : [{ id: "bf", type: "text", text: endText }] }),
+      ],
+      [nextEdge("n1", "start", "p1"), choiceEdge("c1", "p1", "e1")],
+      vars,
+    )
+
+  it("texte conditionnel correct (si / sinon si / sinon / fin, variables existantes) : aucun diagnostic", () => {
+    const graph = withTexts(["Tu as {{si or >= 5}}beaucoup{{sinon si or > 0}}un peu{{sinon}}pas{{fin}} d'or, {{nom}}."], "{{si lanterne}}Clair{{fin}}")
+    expect(codes(graph)).toEqual([])
+    expect(publishable(graph)).toBe(true)
+  })
+
+  it("{{si}} sans {{fin}} : text-syntax-error sur la page, publication refusée", () => {
+    const graph = withTexts(["{{si lanterne}}Clair"])
+    expect(codes(graph)).toEqual(["text-syntax-error:p1"])
+    expect(publishable(graph)).toBe(false)
+  })
+
+  it("signale aussi une fin", () => {
+    expect(codes(withTexts(["Rien."], "Perdu {{fin}}"))).toEqual(["text-syntax-error:e1"])
+  })
+
+  it("erreur de type (comparaison d'ordre sur un texte) : text-syntax-error", () => {
+    expect(codes(withTexts(["{{si nom >= 5}}x{{fin}}"]))).toEqual(["text-syntax-error:p1"])
+  })
+
+  it("variable inconnue dans une condition : unknown-variable seulement (pas d'erreur de syntaxe)", () => {
+    expect(codes(withTexts(["{{si fantome >= 5}}x{{fin}}"]))).toEqual(["unknown-variable:p1"])
+  })
+
+  it("les deux diagnostics peuvent coexister sur un même nœud", () => {
+    expect(codes(withTexts(["{{fin}}", "{{inconnue}}"]))).toEqual(["text-syntax-error:p1", "unknown-variable:p1"])
+  })
+
+  it("un diagnostic par nœud, même avec plusieurs blocs fautifs", () => {
+    expect(codes(withTexts(["{{fin}}", "{{sinon}}"]))).toEqual(["text-syntax-error:p1"])
+  })
+
+  it("chaque bloc est vérifié seul : un {{si}} dans un bloc ne se ferme pas dans le suivant", () => {
+    expect(codes(withTexts(["{{si lanterne}}Début", "Suite{{fin}}"]))).toEqual(["text-syntax-error:p1"])
+  })
+
+  it("un si peut couvrir plusieurs paragraphes d'un même bloc", () => {
+    expect(codes(withTexts(["{{si lanterne}}Un\n\nDeux{{fin}}"]))).toEqual([])
+  })
+
+  it("texte échappé : aucune erreur", () => {
+    expect(codes(withTexts(["Écris \\{{si}} et \\{{ ici"]))).toEqual([])
+  })
+
+  it("une note n'est pas un texte lu par le lecteur : une erreur de syntaxe y est ignorée", () => {
+    const graph = publishableGraph()
+    ;(graph.nodes as Json[]).push({ ...noteNode("note1"), data: { text: "{{si" } })
+    expect(codes(graph)).toEqual([])
+  })
+})

@@ -397,3 +397,40 @@ describe("removeVariable", () => {
     expect(expectPure(usageGraph(), (g) => removeVariable(g, id))).toBeNull()
   })
 })
+
+// Étape « texte conditionnel » : une variable nommée seulement dans `{{si …}}` compte comme utilisée.
+describe("variables nommées dans une condition de texte", () => {
+  const conditionGraph = () =>
+    asGraph(
+      graphOf(
+        [
+          startNode(),
+          pageNode("p1", { blocks: [{ id: "b1", type: "text", text: "{{si cible >= 2}}Fort{{sinon si autre}}Faible{{fin}}" }] }),
+          endNode("e1"),
+        ],
+        [nextEdge("n1", "start", "p1"), choiceEdge("c1", "p1", "e1")],
+        [variable("v-cible", "cible", "number", 0), variable("v-autre", "autre", "boolean", false), variable("v-libre", "libre", "number", 0)],
+      ),
+    )
+
+  it("isVariableUsed : vrai pour une variable nommée dans {{si}} ou {{sinon si}}, faux pour une libre", () => {
+    expect(isVariableUsed(conditionGraph(), "v-cible")).toBe(true)
+    expect(isVariableUsed(conditionGraph(), "v-autre")).toBe(true)
+    expect(isVariableUsed(conditionGraph(), "v-libre")).toBe(false)
+  })
+
+  it("updateVariable : renommer réécrit la condition du texte et garde le reste intact", () => {
+    const result = expectPure(conditionGraph(), (g) => updateVariable(g, "v-cible", { name: "force" }))
+    expect(variableOf(result, "v-cible").name).toBe("force")
+    expect(textOf(result, "p1")).toEqual(["{{si force >= 2}}Fort{{sinon si autre}}Faible{{fin}}"])
+    expect(isValid(result)).toBe(true)
+  })
+
+  it("updateVariable : le type d'une variable utilisée seulement dans une condition de texte est verrouillé (null)", () => {
+    expect(updateVariable(conditionGraph(), "v-cible", { type: "text" })).toBeNull()
+  })
+
+  it("removeVariable : refusée (null) pour une variable utilisée dans une condition de texte", () => {
+    expect(removeVariable(conditionGraph(), "v-cible")).toBeNull()
+  })
+})
