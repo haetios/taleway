@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { createTestUser, post, type TestUser } from "../helpers/auth"
 import { request } from "../helpers/http"
 import { detachStory } from "../helpers/db"
+import { publishableGraph } from "../helpers/story-graph"
 
 interface LibraryItem {
   id: number
@@ -30,7 +31,7 @@ async function createPublishedStory(author: TestUser, title: string, category?: 
   const { res, json: updated } = await request(
     `/api/story/${slug}`,
     "PUT",
-    { status: "published", ...(category ? { category } : {}) },
+    { graph: publishableGraph(), status: "published", ...(category ? { category } : {}) },
     author.cookie,
   )
   expect(res.status).toBe(200)

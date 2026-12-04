@@ -6,6 +6,7 @@ import { s200, s201, s400, s409 } from "@/lib/responses";
 import { buildSlug } from "@/lib/slug";
 import { getUserFromSupabase } from "@/lib/supabase";
 import { listPublishedStories } from "@/services/story-catalog";
+import { createStoryGraph } from "@/story/create";
 import { titleRule } from "@/validations/rules/title";
 import { queryParamSchema } from "@/validations/schemas/query-params";
 import { and, eq, ne } from "drizzle-orm";
@@ -53,7 +54,8 @@ export async function POST(request: NextRequest) {
         profileId: user.id,
         title: validTitle,
         slug: buildSlug(validTitle),
-        graph: {}
+        // Nouvelle histoire : le Début seul (décision PO 2026-12-04)
+        graph: createStoryGraph()
     }).returning({ slug: stories.slug })
 
     return s201(createdStory)

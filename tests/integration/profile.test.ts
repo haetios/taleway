@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
+import { publishableGraph } from "../helpers/story-graph";
 
 /** Crée une story et retourne son slug. */
 async function createStory(title: string, cookie: string): Promise<string> {
@@ -34,7 +35,7 @@ describe("GET /api/profile/[id] — profil existant", () => {
     // (PUT /stories/[slug] renvoie la row complète, profileId inclus)
     const { json } = await post("/api/story", { title: `Id carrier ${user.username}` }, user.cookie);
     const slug = json.data.slug as string;
-    const { res, json: storyJson } = await request(`/api/story/${slug}`, "PUT", { status: "published" }, user.cookie);
+    const { res, json: storyJson } = await request(`/api/story/${slug}`, "PUT", { graph: publishableGraph(), status: "published" }, user.cookie);
     expect(res.status).toBe(200);
     profileId = storyJson.data.profileId as string;
   });
@@ -60,7 +61,7 @@ describe("GET /api/profile/stories", () => {
     void draftSlug;
 
     const pubSlug = await createStory(`Publiée ${user.username}`, user.cookie);
-    const { res: pubRes } = await request(`/api/story/${pubSlug}`, "PUT", { status: "published" }, user.cookie);
+    const { res: pubRes } = await request(`/api/story/${pubSlug}`, "PUT", { graph: publishableGraph(), status: "published" }, user.cookie);
     expect(pubRes.status).toBe(200);
 
     const archSlug = await createStory(`Archivée ${user.username}`, user.cookie);

@@ -16,7 +16,7 @@ table stories {
     blurb text
     category categories
     // tags tags[]
-    graph json [not null]
+    graph json [not null, note: 'Graphe v1 (docs/STORY-GRAPH.md) ; histoire neuve = Début seul']
     status story_status [not null, default: 'draft']
     cover_url text
     created_at timestamp [not null]

@@ -150,7 +150,8 @@ paths:
       description: |
         Le slug est généré serveur (slugify du titre + suffixe aléatoire) et
         renvoyé dans la réponse. Conflit si l'auteur a déjà ce titre (hors
-        archivées).
+        archivées). Le graphe initial ne contient que le nœud Début
+        (`createStoryGraph()`, voir docs/STORY-GRAPH.md).
       tags: [Story]
       security:
         - cookieAuth: []
@@ -293,6 +294,10 @@ paths:
       description: |
         Édition partielle : seuls les champs fournis sont mis à jour.
         Le slug n'est pas éditable (identifiant de la ressource).
+        `graph` mal formé (forme, limites, intégrité : docs/STORY-GRAPH.md) → 400.
+        Publication : une histoire ne peut ni devenir ni rester `published`
+        tant que son graphe (envoyé, sinon stocké) a des diagnostics → 409,
+        rien n'est modifié. Dépublier (`status: draft`) reste toujours possible.
       tags: [Story]
       security:
         - cookieAuth: []
@@ -319,7 +324,13 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: |
+            Titre déjà pris par une autre de ses histoires, ou histoire non
+            publiable (`detail` : « Story is not publishable (codes…) »).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
     delete:
       summary: Archiver son histoire (soft delete)
@@ -855,8 +866,7 @@ components:
         category:
           $ref: '#/components/schemas/Category'
         graph:
-          type: object
-          description: Format xyflow — volontairement non contraint (studio à venir)
+          $ref: '#/components/schemas/StoryGraph'
         status:
           $ref: '#/components/schemas/StoryStatus'
         coverUrl:
@@ -940,8 +950,63 @@ components:
         - type: object
           properties:
             graph:
-              type: object
-              description: Graphe xyflow (nodes/edges)
+              $ref: '#/components/schemas/StoryGraph'
+
+    StoryGraph:
+      type: object
+      description: |
+        Graphe d'histoire v1 (forme xyflow). Spécification complète, règles
+        d'intégrité (400) et diagnostics (409 à la publication) :
+        docs/STORY-GRAPH.md — implémentation `src/story/`. Clés inconnues
+        retirées à l'enregistrement.
+      required: [version, variables, nodes, edges, companion]
+      properties:
+        version:
+          type: integer
+          enum: [1]
+        variables:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [id, name, type, initial, visible]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              type: { type: string, enum: [number, boolean, text] }
+              initial: {}
+              visible: { type: boolean }
+        nodes:
+          type: array
+          maxItems: 2000
+          description: Exactement un nœud `start`
+          items:
+            type: object
+            required: [id, type, position, data]
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [start, page, end, router, note] }
+              position:
+                type: object
+                properties:
+                  x: { type: number }
+                  y: { type: number }
+              data: { type: object }
+        edges:
+          type: array
+          maxItems: 6000
+          items:
+            type: object
+            required: [id, type, source, target]
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [next, choice, route] }
+              source: { type: string }
+              target: { type: string }
+              data: { type: object }
+        companion:
+          type: 'null'
+          description: Réservé (compagnon, construit plus tard)
 
     LibraryItem:
       type: object

@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
 import { insertBookmark } from "../helpers/db";
+import { publishableGraph } from "../helpers/story-graph";
 
 /** Récupère le profileId d'un user via une story qu'il possède (PUT renvoie la row). */
 async function getProfileId(user: TestUser): Promise<string> {
@@ -15,7 +16,7 @@ async function getProfileId(user: TestUser): Promise<string> {
 async function createPublishedStory(cookie: string, title: string) {
   const { json } = await post("/api/story", { title }, cookie);
   const slug = json.data.slug as string;
-  const { res, json: storyJson } = await request(`/api/story/${slug}`, "PUT", { status: "published" }, cookie);
+  const { res, json: storyJson } = await request(`/api/story/${slug}`, "PUT", { graph: publishableGraph(), status: "published" }, cookie);
   expect(res.status).toBe(200);
   return {
     slug,

@@ -95,6 +95,21 @@ export async function insertStories(
   return slugs;
 }
 
+/**
+ * Insère un brouillon « hérité » dont le graphe est l'ancien `{}` (avant le moteur de graphe) et renvoie son slug.
+ * Slug généré avec l'alphabet du contrat (`[2-9a-hjkmnp-z]{6}` en suffixe) : il passe la validation des routes.
+ */
+export async function insertLegacyDraft(profileId: string, title: string): Promise<string> {
+  const alphabet = '23456789abcdefghjkmnpqrstuvwxyz';
+  const suffix = Array.from({ length: 6 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+  const slug = `heritee-${suffix}`;
+  await sql`
+    insert into stories (profile_id, title, slug, graph, status)
+    values (${profileId}, ${title}, ${slug}, '{}'::json, 'draft')
+  `;
+  return slug;
+}
+
 export async function closeSql() {
   await sql.end();
 }

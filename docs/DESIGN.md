@@ -170,20 +170,24 @@ Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, s�
 - **Canvas** : fond `canvas` avec points (espacement 20, taille 1,5), graphe **de gauche à droite**, arêtes **orthogonales** (smoothstep, rayon 12), flèche fermée.
 - **Nœuds** (carte 224 px, début/fin 190 px) : en-tête teinté de la couleur du type (10 %) avec type + numéro, titre 14 px 600, extrait sur 2 lignes, pied (nombre de blocs, de choix ou type de fin). Sélection : bordure `primary-text` + halo 3 px. Poignées 10 px à gauche (entrée) et à droite (sortie) ; pas d'entrée sur « début », pas de sortie sur « fin ».
 - **Choix (arêtes)** : libellé en pastille HTML cliquable au milieu de l'arête. Choix conditionnel = trait en pointillés (6 5) + cadenas `warning` ; choix avec effet = éclair `accent`.
-- **Barre d'outils** verticale en haut à gauche avec info-bulles et raccourcis : Sélection `V`, Déplacer `H` | Page `P`, Fin `F`, Note `N` | Rechercher `Ctrl K`.
+- **Barre d'outils** verticale en haut à gauche avec info-bulles et raccourcis : Page `P`, Fin `F`, Aiguillage `A`, Note `N` | Rechercher `Ctrl K`.
+- **Un seul outil** (décision PO 2026-12-03) : glisser = déplacer le canevas, `Maj` + glisser = sélection par zone, `Maj` + clic = sélection multiple, molette = zoom. Pas d'outils « Sélection » / « Déplacer » séparés.
+- **Placement des nouveaux nœuds** (décision PO 2026-12-03) : l'auteur choisit l'emplacement. Bouton ou raccourci → aperçu en pointillés qui suit le curseur, clic sur le canevas pour poser, `Échap` pour annuler. « Nouvelle page » depuis le panneau d'une page : même placement, puis relié par un nouveau choix. Un lien lâché dans le vide crée la page à cet endroit.
 - Zoom en bas à gauche, minimap en bas à droite (170×110, nœuds colorés par type), badge de stats en haut à droite (pages, choix, alertes « page sans issue »).
 - **Panneau latéral droit** (400 px) avec **rail d'icônes** (48 px, info-bulles, indicateur actif de 3 px) : Page, Choix, Variables, Déclencheurs | Sons, Apparence | Réduire le panneau, Réglages de l'histoire.
-  - *Page* : type + numéro, titre éditable, blocs de contenu réordonnables (paragraphe avec variables `{nom}` surlignées, image avec texte alternatif, son avec interrupteur « Boucle »), boutons d'ajout (Texte / Image / Son), liste des choix sortants (cible, badges condition/effet). Pied : Supprimer (danger fantôme), Tester d'ici.
+  - *Page* : type + numéro, titre éditable, blocs de contenu réordonnables (paragraphe avec variables `{{nom}}` surlignées — accolades doublées (décision PO 2026-12-03) : une accolade simple reste du texte, image avec texte alternatif, son avec interrupteur « Boucle »), boutons d'ajout (Texte / Image / Son), liste des choix sortants (cible, badges condition/effet). Pied : Supprimer (danger fantôme), Tester d'ici.
   - *Choix* : texte du choix, cible, conditions d'affichage (groupe « Toutes ces conditions » ; groupes séparés par « OU »), effets quand le lecteur choisit (`=`, `+=`, `-=`).
   - *Variables* : nom (mono), type (nombre / booléen / texte), valeur initiale, visible par le lecteur, erreur de doublon.
   - *Déclencheurs* : cartes « QUAND … ALORS … » avec interrupteur d'activation.
 - Mapping des variables CSS xyflow → tokens : `.react-flow` dans `globals.css`.
 
 ### Lecteur
-- Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page, interrupteur « Debug » ; barre de progression de 3 px.
-- Colonne de 660 px, chapitre en sur-titre, titre H2, texte `font-serif` `text-reading`, lettrine en option.
+- Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page (sauvegarde automatique), bouton du compagnon, interrupteur « Debug ». **Pas de barre de progression** (décision PO 2026-12-03).
+- **Lecture page par page** ; sauvegarde automatique à chaque page (marque-page : nœud, variables, choix uniques pris).
+- Colonne de 660 px, texte `font-serif` `text-reading`, lettrine en option. **Titre de page** (H2, et sous-titre de la barre) seulement si l'auteur l'active pour cette page (« Afficher le titre au lecteur », désactivé par défaut — décision PO 2026-12-03) : sinon le titre n'est qu'un repère dans le studio. Pas de numéro de page.
 - **Choix** : boutons pleine largeur, touche numérique (1–9) à gauche, flèche au survol ; choix verrouillé = bordure en pointillés, opacité 55 %, condition affichée (« nécessite 2 huile »).
 - **Mode debug** (panneau de 320 px, sticky) : variables éditables, « Aller à la page », historique du parcours, Recommencer / Éditer.
+- **Compagnon** (décision PO 2026-12-03, construit en dernier) : panneau qui s'ouvre et affiche ce que l'auteur y a mis (variables, images comme une carte, sac…). Entièrement (ou presque) personnalisable par l'auteur : widgets, agencement, et le bouton d'ouverture du lecteur (libellé, icône).
 
 ### Footer
 Fond `surface`, 4 colonnes (logo + accroche + réseaux · Lire · Créer · Taleway/légal), ligne de bas de page (© + langue).

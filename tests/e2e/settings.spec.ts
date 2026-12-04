@@ -15,6 +15,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { getNewOtpCode, inboxSnapshot } from "../helpers/mailpit"
 import { login, loginWith, runId, type E2EUser } from "./helpers/auth"
+import { publishableGraph } from "../helpers/story-graph"
 
 const DESKTOP = { width: 1280, height: 900 }
 
@@ -640,7 +641,9 @@ test.describe("Paramètres — zone de danger", () => {
             const created = await page.request.post("/api/story", { data: { title: storyTitle } })
             expect(created.status(), `POST /api/story « ${storyTitle} »`).toBe(201)
             const { slug } = (await created.json()).data as { slug: string }
-            const updated = await page.request.put(`/api/story/${slug}`, { data: { status } })
+            // Publier exige un graphe publiable (diagnostics bloquants) ; un brouillon n'a besoin de rien
+            const data = status === "published" ? { status, graph: publishableGraph() } : { status }
+            const updated = await page.request.put(`/api/story/${slug}`, { data })
             expect(updated.status(), `PUT /api/story/${slug}`).toBe(200)
         }
         // Précondition (et compilation de / par next dev) : l'histoire publiée est au catalogue

@@ -1,3 +1,4 @@
-import z from "zod";
+import { storyGraphSchema } from "@/story/schema";
 
-export const graphRule = z.json() // TODO: Rajouter paramètres !
+/** Graphe d'histoire v1 : forme + intégrité (docs/STORY-GRAPH.md), défini avec le moteur dans `src/story/`. */
+export const graphRule = storyGraphSchema

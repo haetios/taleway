@@ -7,6 +7,7 @@
 
 import { expect, type APIRequestContext, type PlaywrightWorkerArgs, type TestInfo } from "@playwright/test"
 import { loginWith } from "./auth"
+import { publishableGraph } from "../../helpers/story-graph"
 
 export interface Author {
     username: string
@@ -47,7 +48,7 @@ export async function createStory(
     expect(created.status(), `POST /api/story « ${title} »`).toBe(201)
     const { slug } = (await created.json()).data as { slug: string }
 
-    const updated = await author.api.put(`/api/story/${slug}`, { data: { status: "published", ...fields } })
+    const updated = await author.api.put(`/api/story/${slug}`, { data: { graph: publishableGraph(), status: "published", ...fields } })
     expect(updated.status(), `PUT /api/story/${slug}`).toBe(200)
     const row = (await updated.json()).data as { id: number; profileId: string }
 

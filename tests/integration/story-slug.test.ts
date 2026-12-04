@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
+import { publishableGraph, startOnlyGraph } from "../helpers/story-graph";
 
 let user: TestUser;
 let otherUser: TestUser;
@@ -43,7 +44,8 @@ describe("GET /api/story/[slug]", () => {
     expect(res.status).toBe(200);
     expect(json.data.slug).toBe(slug);
     expect(json.data.status).toBe("draft");
-    expect(json.data.graph).toEqual({});
+    // Une nouvelle histoire ne contient que le Début (cf. story-graph.test.ts)
+    expect(json.data.graph).toEqual(startOnlyGraph());
   });
 
   it("404 — draft invisible sans session (metadata)", async () => {
@@ -60,7 +62,7 @@ describe("GET /api/story/[slug]", () => {
     const { res: published } = await request(
       `/api/story/${slug}`,
       "PUT",
-      { status: "published" },
+      { graph: publishableGraph(), status: "published" },
       u.cookie
     );
     expect(published.status).toBe(200);

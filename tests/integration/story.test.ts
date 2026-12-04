@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
 import { detachStory } from "../helpers/db";
+import { publishableGraph } from "../helpers/story-graph";
 
 let user: TestUser;
 
@@ -101,7 +102,7 @@ async function publish(
   const { res: putRes, json: putJson } = await request(
     `/api/story/${slug}`,
     "PUT",
-    { status: "published", ...fields },
+    { graph: publishableGraph(), status: "published", ...fields },
     author.cookie
   );
   expect(putRes.status, `PUT /api/story/${slug}`).toBe(200);

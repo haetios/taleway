@@ -45,6 +45,8 @@
   --node-start: #16A34A;
   --node-page: #4F46E5;
   --node-end: #E11D48;
+  --node-router: #0891B2;
+  --node-note: #CA8A04;
 }
 
 /* Couleurs & polices (référencent des variables runtime → inline) */
@@ -82,6 +84,8 @@
   --color-node-start: var(--node-start);
   --color-node-page: var(--node-page);
   --color-node-end: var(--node-end);
+  --color-node-router: var(--node-router);
+  --color-node-note: var(--node-note);
 
   /* Inter (interface + titres), Source Serif 4 (texte des romans), JetBrains Mono (variables, ids) */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -170,4 +174,11 @@
   --xy-controls-button-border-color: var(--border);
   --xy-controls-box-shadow: var(--shadow-md);
   --xy-node-border-radius: var(--radius-node);
+}
+
+/* Pastilles des arêtes (choix, routes) au-dessus des arêtes et des nœuds, toujours cliquables : xyflow
+   surélève les arêtes d'un nœud sélectionné (z ≈ 1000 + z du nœud, jusqu'à ~2000). Reste confiné au viewport
+   (contexte d'empilement créé par sa transformation) : barres d'outils et minimap restent au-dessus. */
+.react-flow__edgelabel-renderer {
+  z-index: 3000;
 }

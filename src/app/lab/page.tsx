@@ -17,6 +17,9 @@ export default function LabIndex() {
         <div style={{ minHeight: '100%', background: '#f6f6f7', color: '#18181b', fontFamily: 'system-ui, sans-serif' }}>
             <div style={{ maxWidth: 1280, margin: '0 auto', padding: '56px 28px 80px' }}>
                 <p style={{ fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: '#71717a', fontWeight: 600 }}>Taleway · Lab (temporaire)</p>
+                <Link href="/lab/story" style={{ display: 'inline-block', margin: '8px 0 16px', padding: '8px 14px', borderRadius: 8, background: '#4F46E5', color: '#fff', fontWeight: 600, fontSize: 14 }}>
+                    Nouveau : lab du studio et du lecteur →
+                </Link>
                 <h1 style={{ fontSize: 38, fontWeight: 700, letterSpacing: '-0.02em', margin: '8px 0 10px' }}>Choisir le style</h1>
                 <p style={{ color: '#52525b', maxWidth: 760, lineHeight: 1.6 }}>
                     Style retenu, conservé pour référence (spécification : docs/DESIGN.md). Chaque page contient le même contenu (header, accueil, <strong>studio interactif</strong>, lecteur + debug,

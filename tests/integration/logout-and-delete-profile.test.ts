@@ -8,6 +8,7 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, sessionCookie, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
+import { publishableGraph } from "../helpers/story-graph";
 import {
   countBookmarksOfProfile,
   countBookmarksOnStories,
@@ -124,12 +125,12 @@ describe("DELETE /api/profile/[id]", () => {
     const reader = await createTestUser("delreader");
     const marker = `del_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    const published = await createStoryAs(victim, `Publiée ${marker}`, { status: "published" });
+    const published = await createStoryAs(victim, `Publiée ${marker}`, { graph: publishableGraph(), status: "published" });
     const draft = await createStoryAs(victim, `Brouillon ${marker}`, { blurb: "brouillon" });
-    const archived = await createStoryAs(victim, `Archivée ${marker}`, { status: "published" });
+    const archived = await createStoryAs(victim, `Archivée ${marker}`, { graph: publishableGraph(), status: "published" });
     const { res: archRes } = await request(`/api/story/${archived.slug}`, "DELETE", undefined, victim.cookie);
     expect(archRes.status).toBe(204);
-    const readerStory = await createStoryAs(reader, `Du lecteur ${marker}`, { status: "published" });
+    const readerStory = await createStoryAs(reader, `Du lecteur ${marker}`, { graph: publishableGraph(), status: "published" });
     const victimId = published.profileId;
 
     // Marque-page d'un lecteur sur une histoire de victim, et de victim sur celle du lecteur

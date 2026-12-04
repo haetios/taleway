@@ -4,6 +4,7 @@ import { parseJsonBody } from "@/lib/parse-json-body";
 import { storyEditionLimiter, deletionLimiter, rateLimit } from "@/lib/rate-limit";
 import { s200, s204, s400, s401, s404, s409, s500 } from "@/lib/responses";
 import { authError, getSupabaseServerClient, getUserFromSupabase } from "@/lib/supabase";
+import { editOwnStory } from "@/services/story-edition";
 import { slugRule } from "@/validations/rules/slug";
 import { editStorySchema } from "@/validations/schemas/edit-story";
 import { isAuthApiError } from "@supabase/supabase-js";
@@ -147,23 +148,16 @@ export async function PUT(
         }
     }
 
-    // Mise à jour du roman (utilisateur courant, si existant)
-    const [editedStory] = await db
-        .update(stories)
-        .set(validBody)
-        .where(
-            and(
-                eq(stories.slug, validSlug),
-                eq(stories.profileId, user.id)
-            )
-        )
-        .returning()
+    // Mise à jour du roman (utilisateur courant, si existant ; publication seulement sans diagnostic)
+    const edition = await editOwnStory(user.id, validSlug, validBody)
 
-    if (!editedStory) {
-        return s404('Story not found')
+    if (!edition.ok) {
+        return edition.reason === 'not-found'
+            ? s404('Story not found')
+            : s409(`Story is not publishable (${edition.codes.join(', ')})`)
     }
 
-    return s200(editedStory)
+    return s200(edition.story)
 }
 
 // request inutilisé mais REQUIS en 1er argument : Next le passe toujours

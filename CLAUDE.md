@@ -11,7 +11,8 @@ Plateforme de **romans interactifs** (histoires à choix multiples, graphe de n�
 ```
 .claude/agents/        test-writer.md, test-reviewer.md, code-reviewer.md (rôles TDD)
 .github/workflows/     ci.yml (vitest + Playwright, variables RATE_LIMIT_*)
-docs/                  DESIGN.md (style + spec des pages), API.yml (contrat OpenAPI), DB.dbml (schéma BDD)
+docs/                  DESIGN.md (style + spec des pages), API.yml (contrat OpenAPI), DB.dbml (schéma BDD),
+                       STORY-GRAPH.md (format du graphe v1, intégrité, diagnostics, import Twine prévu)
 drizzle/               historique généré par `pnpm db:gen`
 scripts/               gen-icons.ts (registre d'icônes), db-clean.ts (`pnpm db:clean`), test-prod.ts (`pnpm test:prod`)
 supabase/              config.toml (auth OTP, gabarits, double confirmation email), templates/*.html
@@ -22,7 +23,7 @@ src/
                        library/, legal/ privacy/ terms/ (pages légales), studio/, studio/[id]/, read/[slug]/ (« Bientôt »)
     api/               route.ts REST : auth/ (OTP, verify, profile, logout, oauth, callback), story/, story/[slug]/,
                        profile/ ([id], settings, email, email/verify, stories), bookmark/, bookmark/[slug]/
-    lab/               vitrines : /lab/ui (composants), /lab/taleway (référence visuelle)
+    lab/               vitrines : /lab/ui (composants), /lab/taleway (référence visuelle), /lab/story (prototype studio/lecteur)
   components/
     ui/                composants génériques (Button, Field, Input, OtpInput, Card, Modal, Toast, Icon…)
     layout/            Header (+ HeaderFrame, menu mobile, recherche, compte), Footer, Logo, ComingSoon
@@ -36,7 +37,8 @@ src/
   lib/                 api-client (front), supabase (clients serveur/admin, cookies), session (getCurrentUser),
                        responses (problem+json), rate-limit, search-query (?q=), story-categories, author-href,
                        user-messages (erreurs UI communes), cn…
-  services/            logique métier : story-catalog, account-settings, email-change, author-profile, library
+  services/            logique métier : story-catalog, story-edition, account-settings, email-change, author-profile, library
+  story/               moteur du graphe (pur, serveur + client) : format, schema (zod), create, diagnostics
   validations/         rules/ (règles zod atomiques), schemas/ (composites)
   types/               types partagés (story-without-graph)
 tests/
@@ -92,7 +94,7 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 - **Bibliothèque (`/library`)** : `listLibrary(profileId)` (`services/library.ts`, partagé par `GET /api/bookmark` et la page) = marque-pages sur histoires publiées, tri `bookmarks.updatedAt` desc ; l'upsert de `POST /api/bookmark` pose `updatedAt = now()` (date de dernière lecture). Dates formatées côté serveur (fuseau fixe), passées en chaîne au composant client.
 - **Pages légales** : `LegalPage` / `LegalSection` / `ContactLink` (`src/components/legal/LegalPage.tsx`) ; date de mise à jour et adresse de contact centralisées dans ce fichier. Tout nouveau prestataire ou traitement de données → mettre à jour `/privacy`.
 - **Session côté affichage** : `getCurrentUser()` (`src/lib/session.ts`) → `{ id, username | null }` ou null, à appeler dans un Server Component sous `<Suspense>` (cacheComponents). Après login/logout côté client : `router.refresh()` pour re-rendre le header.
-- **`graphRule` = `z.json()` volontairement permissif** : le format du graphe sera défini par **xyflow (ReactFlow)** dans les pages "studio" — pas avant. Ne pas durcir la validation tant que le studio n'est pas créé.
+- **Graphe d'histoire** : spec `docs/STORY-GRAPH.md`, code `src/story/` (pur : ni React ni base). `graphRule` = `storyGraphSchema` (forme + intégrité → 400 ; clés inconnues retirées). Nouvelle histoire = `createStoryGraph()` (Début seul). Publication : `diagnose()` vide obligatoire, contrôlée dans `editOwnStory` (`services/story-edition.ts`, transaction + `FOR UPDATE`, état résultant) → 409. Tests : fixtures `tests/helpers/story-graph.ts` (publier = envoyer `publishableGraph()` avec `status`).
 
 ## Erreurs rencontrées & fixes (ne pas reproduire)
 
