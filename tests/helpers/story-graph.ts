@@ -95,3 +95,30 @@ export const otherPublishableGraph = (): Json =>
 /** Graphe bien formé mais incomplet : la page n'a aucune sortie (diagnostic `page-without-exit`). */
 export const incompleteGraph = (): Json =>
   graphOf([startNode(), pageNode("p1")], [nextEdge("n1", "start", "p1")])
+
+
+// --- Blocs de médias (ADR 0039 : un bloc cite un média de la médiathèque, jamais une URL) -------------------
+
+export const textBlock = (id: string, text = "Du texte."): Json => ({ id, type: "text", text })
+
+export const imageBlock = (id: string, media: string, alt = "Un phare sous la pluie"): Json => ({ id, type: "image", media, alt })
+
+export const soundBlock = (id: string, media: string, mode: "effect" | "ambience" = "effect", loop = false): Json => ({
+  id,
+  type: "sound",
+  media,
+  mode,
+  loop,
+})
+
+export const stopAmbienceBlock = (id: string): Json => ({ id, type: "stop-ambience" })
+
+/**
+ * Début → page « p1 » → fin « e1 » (publiable si les blocs le sont), avec les blocs donnés sur la page
+ * (et, en option, sur la fin) : graphe de fixture pour les blocs de médias.
+ */
+export const graphWithBlocks = (pageBlocks: Json[], endBlocks: Json[] = []): Json =>
+  graphOf(
+    [startNode(), pageNode("p1", { blocks: pageBlocks }), endNode("e1", { blocks: endBlocks })],
+    [nextEdge("n1", "start", "p1"), choiceEdge("c1", "p1", "e1")],
+  )

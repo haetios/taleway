@@ -4,6 +4,7 @@ import { deletionLimiter, rateLimit } from "@/lib/rate-limit";
 import { s200, s204, s400, s403, s404, s500 } from "@/lib/responses";
 import { authError, clearSessionCookies, getSupabaseAdminClient, getUserFromSupabase } from "@/lib/supabase";
 import { profileIdRule } from "@/validations/rules";
+import { mediaPathsOfAuthor, removeMediaFiles } from "@/services/story-media";
 import { isAuthApiError } from "@supabase/supabase-js";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
@@ -52,6 +53,10 @@ export async function DELETE(_: NextRequest, { params } : { params: Promise<{ id
     const rl = await rateLimit(deletionLimiter, user.id)
     if (rl instanceof NextResponse) return rl
 
+    // Fichiers des médias de ses histoires (ADR 0039) : relevés avant toute suppression (une cascade depuis
+    // auth.users effacerait les lignes avant qu'on les lise), effacés une fois le compte supprimé.
+    const mediaPaths = await mediaPathsOfAuthor(db, user.id)
+
     // Compte GoTrue d'abord (erreur n°19), puis les données applicatives
     const supabase = getSupabaseAdminClient()
     const { error } = await supabase.auth.admin.deleteUser(validId)
@@ -66,12 +71,14 @@ export async function DELETE(_: NextRequest, { params } : { params: Promise<{ id
         return s500()
     }
 
-    // Compte supprimé : la session de cet appareil ne sert plus, ses cookies sont effacés
+    // Compte supprimé : la session de cet appareil ne sert plus, ses cookies sont effacés ; ses fichiers aussi
     await clearSessionCookies()
+    await removeMediaFiles(mediaPaths)
 
     // Toutes ses histoires (brouillons, publiées, archivées) puis son profil (décision PO 2026-12-02).
     // Marque-pages : ceux des lecteurs sur ces histoires et les siens partent en cascade (FK).
     // À l'arrivée du payant : anonymiser et archiver ses histoires payantes au lieu de les supprimer (DESIGN.md §8).
+    // Médias : lignes effacées en cascade avec les histoires
     let profile: { id: string } | undefined
     try {
         profile = await db.transaction(async (tx) => {

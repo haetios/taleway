@@ -4,19 +4,21 @@ import { Icon, type IconName } from "@/components/ui/Icon"
 import { Tooltip } from "@/components/ui/Overlay"
 import { cn } from "@/lib/cn"
 import { ElementPanel, type Selection } from "./ElementPanel"
+import { MediaPanel } from "./MediaPanel"
 import { VariablesPanel } from "./VariablesPanel"
 
 /**
  * Panneau latéral du studio (docs/DESIGN.md §5, « Étape panneau latéral ») : rail d'icônes (48 px, `navigation`
- * « Panneaux ») + panneau (400 px, `complementary` « Panneau ») à droite du canevas. Le rail reste visible quand
+ * « Panneaux » : Élément, Variables, Médias) + panneau (400 px, `complementary` « Panneau ») à droite du canevas. Le rail reste visible quand
  * le panneau est réduit ; « Réduire / Ouvrir le panneau » est son premier bouton (retour du PO 2026-12-04).
  */
 
-export type PanelTab = 'element' | 'variables'
+export type PanelTab = 'element' | 'variables' | 'media'
 
 const TABS: { tab: PanelTab, icon: IconName, label: string }[] = [
     { tab: 'element', icon: 'mouse-pointer-2', label: 'Élément' },
     { tab: 'variables', icon: 'variable', label: 'Variables' },
+    { tab: 'media', icon: 'image', label: 'Médias' },
 ]
 
 export function SidePanel(
@@ -53,7 +55,7 @@ export function SidePanel(
             </nav>
             {!collapsed && (
                 <aside aria-label="Panneau" className="flex w-100 flex-col overflow-hidden">
-                    {tab === 'element' ? <ElementPanel selection={selection} /> : <VariablesPanel />}
+                    {tab === 'element' ? <ElementPanel selection={selection} /> : tab === 'variables' ? <VariablesPanel /> : <MediaPanel />}
                 </aside>
             )}
         </div>

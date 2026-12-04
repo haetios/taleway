@@ -178,7 +178,7 @@ Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, s�
 - **Placement des nouveaux nœuds** (décision PO 2026-12-03) : l'auteur choisit l'emplacement. Bouton ou raccourci → aperçu en pointillés qui suit le curseur, clic sur le canevas pour poser, `Échap` pour annuler. « Nouvelle page » depuis le panneau d'une page : même placement, puis relié par un nouveau choix. Un lien lâché dans le vide crée la page à cet endroit.
 - Zoom en bas à gauche, minimap en bas à droite (170×110, nœuds colorés par type), badge de stats en haut à droite (pages, choix, alertes « page sans issue »).
 - **Panneau latéral droit** (400 px) avec **rail d'icônes** (48 px, info-bulles, indicateur actif de 3 px) : Réduire le panneau (en haut) | Page, Choix, Variables, Déclencheurs | Sons, Apparence | Réglages de l'histoire.
-  - *Page* : type + numéro, titre éditable, blocs de contenu réordonnables (paragraphe avec variables `{{nom}}` surlignées — accolades doublées (décision PO 2026-12-03) : une accolade simple reste du texte, image avec texte alternatif, son avec interrupteur « Boucle »), boutons d'ajout (Texte / Image / Son), liste des choix sortants (cible, badges condition/effet). Pied : Supprimer (danger fantôme), Tester d'ici.
+  - *Page* : type + numéro, titre éditable, blocs de contenu réordonnables (paragraphe avec variables `{{nom}}` surlignées — accolades doublées (décision PO 2026-12-03) : une accolade simple reste du texte, image avec texte alternatif, son avec « Type » Effet / Ambiance et interrupteur « Boucle », « Arrêter l'ambiance » — étape « médias »), boutons d'ajout (Texte / Image / Son / Arrêter l'ambiance), liste des choix sortants (cible, badges condition/effet). Pied : Supprimer (danger fantôme), Tester d'ici.
   - *Choix* : texte du choix, cible, conditions d'affichage (groupe « Toutes ces conditions » ; groupes séparés par « OU »), effets quand le lecteur choisit (`=`, `+=`, `-=`).
   - *Variables* : nom (mono), type (nombre / booléen / texte), valeur initiale, visible par le lecteur, erreur de doublon.
   - *Déclencheurs* : cartes « QUAND … ALORS … » avec interrupteur d'activation.
@@ -225,8 +225,8 @@ devient vraie, ALORS aller à un nœud / modifier une variable »), réglages de
   (rien pour le Début).
   - *Début* : « Première page » (liste des pages, fins, aiguillages).
   - *Page* : « Titre », interrupteur « Afficher le titre au lecteur », « Contenu » (paragraphes « Paragraphe 1 »,
-    « Paragraphe 2 »… avec Monter / Descendre / « Supprimer le paragraphe » ; « Ajouter un paragraphe » ; Image et Son
-    désactivés « bientôt »), liste « Choix (N) » (libellé, cible, badges ; clic = sélectionne le choix ; Monter /
+    « Paragraphe 2 »… avec Monter / Descendre / « Supprimer le paragraphe » ; « Ajouter un paragraphe » ; Image, Son et
+    Arrêter l'ambiance : étape « médias »), liste « Choix (N) » (libellé, cible, badges ; clic = sélectionne le choix ; Monter /
     Descendre = ordre d'affichage) + « Ajouter un choix » → « Le choix mène à » (nœuds existants ou « Nouvelle page »
     à placer sur le canevas, reliée ensuite).
   - *Fin* : « Titre », « Type de fin » (Victoire / Défaite / Neutre / Secrète), « Contenu ».
@@ -273,6 +273,30 @@ devient vraie, ALORS aller à un nœud / modifier une variable »), réglages de
   paragraphe (« {{si}} sans {{fin}} »…), relié au champ (`aria-describedby`). Alerte du nœud « Erreur de syntaxe dans
   le texte » (`text-syntax-error`).
 - Aide sous les paragraphes : « Variable : `{{nom}}` · Condition : `{{si …}} … {{fin}}` ».
+
+#### Étape « médias » (décisions PO 2026-12-04, ADR 0039)
+Images et sons **téléversés** (Supabase Storage, espace public à noms aléatoires), jamais d'URL externe.
+- **Formats** : images JPEG, PNG, WebP, GIF ≤ 5 Mo ; sons MP3, OGG, M4A ≤ 10 Mo (type vérifié sur le contenu
+  réel). **Quota** : 100 Mo par histoire. Erreurs : « Format non accepté (JPEG, PNG, WebP ou GIF) » / « (MP3, OGG ou
+  M4A) », « Fichier trop lourd (5 Mo max) » / « (10 Mo max) », « Quota de l'histoire atteint (100 Mo) ».
+- **Onglet « Médias »** du rail (après « Variables », icône image) : « Médias (N) », jauge « 12,3 Mo / 100 Mo »,
+  bouton « Téléverser » (images et sons ; progression « Envoi… » sur la ligne), rappel « N'envoie que des fichiers
+  dont tu as les droits et conformes aux [conditions d'utilisation]. ». Liste (plus récents d'abord) : miniature
+  (image) ou icône (son), nom du fichier, poids, « Utilisé dans N blocs » / « Non utilisé », « Supprimer le média »
+  (rouge) → confirmation « Supprimer « nom » ? » + « Utilisé dans N blocs : ils seront retirés. Action
+  définitive. » (boutons « Annuler » / « Supprimer » rouge). Suppression = fichier effacé et blocs retirés de toutes
+  les pages et fins ; les autres étapes d'annulation restent (les blocs du média ne reviennent pas).
+- **Contenu d'une page ou d'une fin** : boutons d'ajout « Ajouter un paragraphe », « Image », « Son », « Arrêter l'ambiance ».
+  « Image » / « Son » ouvrent la fenêtre « Choisir une image / un son » (médias de ce type + « Téléverser ») ; un
+  choix ajoute le bloc en fin de contenu. Chaque bloc garde Monter / Descendre / supprimer (rouge).
+  - *Image* : miniature, nom, « Texte alternatif » (≤ 500, focus à l'ajout), « Changer l'image ».
+  - *Son* : nom, lecteur (`<audio controls>`), « Type » (Effet / Ambiance ; sous-texte « Joue sur cette page. » /
+    « Continue sur les pages suivantes. »), interrupteur « Boucle », « Changer le son ». Défaut : Effet, sans boucle.
+  - *Arrêter l'ambiance* : « Coupe l'ambiance en arrivant sur cette page. ».
+- Alerte du nœud « Image sans texte alternatif » (`image-without-alt`, bloque la publication).
+- Lecteur (à venir, ADR 0023) : Effet = joue sur la page, coupé en la quittant ; Ambiance = continue sur les pages
+  suivantes, une seule à la fois, remplacée en fondu par la suivante ; « Arrêter l'ambiance » = fondu vers le
+  silence ; une fin coupe l'ambiance à la sortie de l'histoire.
 
 ### Lecteur
 - Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page (sauvegarde automatique), bouton du compagnon, interrupteur « Debug ». **Pas de barre de progression** (décision PO 2026-12-03).

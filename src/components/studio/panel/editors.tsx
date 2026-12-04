@@ -1,15 +1,20 @@
 'use client'
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/Button"
+import { Segmented, Switch } from "@/components/ui/Choice"
+import { Field } from "@/components/ui/Field"
 import { Icon } from "@/components/ui/Icon"
-import { Input, Select } from "@/components/ui/Input"
+import { Input, Select, Textarea } from "@/components/ui/Input"
+import type { MediaKind } from "@/lib/media-files"
 import { defaultValue, newId } from "@/story/edit"
 import {
     GRAPH_LIMITS, NUMERIC_COMPARISON_OPS, NUMERIC_EFFECT_OPS,
-    type Block, type Comparison, type ComparisonOp, type Conditions, type Effect, type EffectOp, type Variable, type VariableValue,
+    type Block, type SoundMode, type Comparison, type ComparisonOp, type Conditions, type Effect, type EffectOp, type Variable, type VariableValue,
 } from "@/story/format"
 import { ConditionalTextarea } from "./ConditionalTextarea"
+import { useMedia, type MediaDto } from "./media"
+import { MediaPicker } from "./MediaPanel"
 
 /**
  * Éditeurs réutilisés par les panneaux : valeur typée, conditions (OU de groupes ET), effets, blocs de contenu.
@@ -178,19 +183,137 @@ export function EffectsEditor({ effects, variables, onChange }: { effects: Effec
 
 // ----------------------------------------------------------------- Blocs
 
+type BlockOf<T extends Block['type']> = Extract<Block, { type: T }>
+const BLOCK_ICONS = { text: 'type', image: 'image', sound: 'music', 'stop-ambience': 'volume-2' } as const
+const DELETE_LABELS: Record<Block['type'], string> = {
+    text: 'Supprimer le paragraphe',
+    image: "Supprimer l'image",
+    sound: 'Supprimer le son',
+    'stop-ambience': "Supprimer l'arrêt de l'ambiance",
+}
+
+/** Nom du média cité par un bloc (ou repère s'il a disparu de la médiathèque). */
+function MediaName({ media }: { media: MediaDto | undefined }) {
+    return <p className="truncate text-sm font-medium" title={media?.name}>{media?.name ?? 'Média introuvable'}</p>
+}
+
+function ImageBlockEditor(
+    { block, media, onChange, onReplace }:
+    { block: BlockOf<'image'>, media: MediaDto | undefined, onChange: (block: BlockOf<'image'>) => void, onReplace: () => void }
+) {
+    return (
+        <div className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-2.5">
+                {media && (
+                    // Fichier servi tel quel par Supabase Storage (pas d'optimisation next/image)
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={media.url} alt="" className="size-14 shrink-0 rounded-sm border border-border object-cover" />
+                )}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                    <MediaName media={media} />
+                    <Button variant="ghost" size="sm" icon="image" onClick={onReplace}>Changer l&apos;image</Button>
+                </div>
+            </div>
+            <Field label="Texte alternatif" hint="Décrit l'image aux personnes qui ne la voient pas.">
+                <Textarea
+                    rows={2}
+                    data-alt-for={block.id}
+                    maxLength={GRAPH_LIMITS.imageAltLength}
+                    value={block.alt}
+                    onChange={(e) => onChange({ ...block, alt: e.target.value })}
+                />
+            </Field>
+        </div>
+    )
+}
+
+function SoundBlockEditor(
+    { block, media, onChange, onReplace }:
+    { block: BlockOf<'sound'>, media: MediaDto | undefined, onChange: (block: BlockOf<'sound'>) => void, onReplace: () => void }
+) {
+    return (
+        <div className="flex flex-col gap-2.5">
+            <div className="flex min-w-0 items-center justify-between gap-2">
+                <MediaName media={media} />
+                <Button variant="ghost" size="sm" icon="music" onClick={onReplace}>Changer le son</Button>
+            </div>
+            {media && <audio controls preload="none" src={media.url} className="h-9 w-full" />}
+            <div className="flex flex-col gap-1">
+                <span className="text-small font-semibold">Type</span>
+                <Segmented<SoundMode>
+                    label="Type"
+                    value={block.mode}
+                    onChange={(mode) => onChange({ ...block, mode })}
+                    options={[{ value: 'effect', label: 'Effet' }, { value: 'ambience', label: 'Ambiance' }]}
+                />
+                <span className="text-xs text-muted">{block.mode === 'effect' ? 'Joue sur cette page.' : 'Continue sur les pages suivantes.'}</span>
+            </div>
+            <Switch className="justify-between" checked={block.loop} onChange={(e) => onChange({ ...block, loop: e.target.checked })}>
+                <span className="font-medium">Boucle</span>
+            </Switch>
+        </div>
+    )
+}
+
 /**
- * Contenu d'une page ou d'une fin : paragraphes (« Paragraphe 1 », « Paragraphe 2 »…) réordonnables, écrits avec
- * `{{nom}}` et `{{si}}` (`ConditionalTextarea`). Image et Son : étape « médias » (téléversement), désactivés d'ici là.
+ * Contenu d'une page ou d'une fin : paragraphes (« Paragraphe 1 », « Paragraphe 2 »…) écrits avec `{{nom}}` et
+ * `{{si}}` (`ConditionalTextarea`), images, sons et « Arrêter l'ambiance » (ADR 0039), réordonnables. Image et Son
+ * citent un média de la médiathèque, choisi dans « Choisir une image / un son » (ou téléversé depuis la fenêtre).
  */
 export function BlocksEditor(
     { blocks, variables, onChange }: { blocks: Block[], variables: readonly Variable[], onChange: (blocks: Block[]) => void }
 ) {
+    const { items } = useMedia()
+    /** Fenêtre ouverte : ajout d'un bloc (`blockId` absent) ou changement du média d'un bloc */
+    const [picking, setPicking] = useState<{ kind: MediaKind, blockId?: string } | null>(null)
+    /**
+     * État le plus récent, lu par `pick` : un téléversement depuis la fenêtre se termine plus tard ; son résultat ne
+     * doit ni repartir d'un contenu ou d'un graphe périmés, ni s'appliquer si la fenêtre a été fermée entre-temps.
+     */
+    const latest = useRef({ blocks, onChange, picking })
+    useEffect(() => {
+        latest.current = { blocks, onChange, picking }
+    })
+    /** Bloc image ajouté depuis le panneau : son texte alternatif prend le focus */
+    const [focusId, setFocusId] = useState<string | null>(null)
+    const full = blocks.length >= GRAPH_LIMITS.blocksPerNode
+
+    // Focus une fois la fenêtre fermée (sinon le dialogue natif rend le focus au bouton qui l'a ouverte)
+    useEffect(() => {
+        if (!focusId || picking) return
+        const frame = requestAnimationFrame(() => {
+            document.querySelector<HTMLElement>(`[data-alt-for="${focusId}"]`)?.focus()
+            setFocusId(null)
+        })
+        return () => cancelAnimationFrame(frame)
+    }, [focusId, picking])
+    const mediaById = new Map(items.map((media) => [media.id, media]))
+
     const move = (index: number, delta: -1 | 1) => {
         const next = [...blocks]
         const [block] = next.splice(index, 1)
         next.splice(index + delta, 0, block)
         onChange(next)
     }
+    const update = (block: Block) => onChange(blocks.map((candidate) => (candidate.id === block.id ? block : candidate)))
+    const add = (block: Block) => onChange([...blocks, block])
+
+    /** `opened` : la fenêtre d'où vient le choix ; ignoré si elle n'est plus ouverte (fermée, ou choix déjà fait). */
+    function pick(media: MediaDto, opened: NonNullable<typeof picking>) {
+        const { blocks: current, onChange: apply, picking: open } = latest.current
+        if (open !== opened) return
+        const target = opened.blockId ? current.find((block) => block.id === opened.blockId) : undefined
+        if (target && (target.type === 'image' || target.type === 'sound')) {
+            apply(current.map((block) => (block.id === target.id ? { ...target, media: media.id } : block)))
+        } else if (opened.kind === 'image') {
+            const id = newId('b')
+            apply([...current, { id, type: 'image', media: media.id, alt: '' }])
+            setFocusId(id)
+        } else apply([...current, { id: newId('b'), type: 'sound', media: media.id, mode: 'effect', loop: false }])
+        latest.current.picking = null
+        setPicking(null)
+    }
+
     let paragraph = 0
 
     return (
@@ -198,11 +321,12 @@ export function BlocksEditor(
             {blocks.length > 0 && (
                 <ol className="flex flex-col gap-2.5">
                     {blocks.map((block, index) => {
-                        const label = block.type === 'text' ? `Paragraphe ${++paragraph}` : 'Image'
+                        const label = block.type === 'text' ? `Paragraphe ${++paragraph}`
+                            : block.type === 'image' ? 'Image' : block.type === 'sound' ? 'Son' : "Arrêter l'ambiance"
                         return (
                             <li key={block.id} className="rounded-md border border-border bg-surface">
                                 <div className="flex items-center gap-1 border-b border-border px-2 py-1 text-xs font-medium text-muted">
-                                    <Icon name={block.type === 'text' ? 'type' : 'image'} size={13} /> {label}
+                                    <Icon name={BLOCK_ICONS[block.type]} size={13} /> {label}
                                     <span className="ml-auto flex">
                                         <Button variant="ghost" size="sm" icon="chevron-up" aria-label="Monter" disabled={index === 0} onClick={() => move(index, -1)} />
                                         <Button variant="ghost" size="sm" icon="chevron-down" aria-label="Descendre" disabled={index === blocks.length - 1} onClick={() => move(index, 1)} />
@@ -210,22 +334,39 @@ export function BlocksEditor(
                                             variant="danger-ghost"
                                             size="sm"
                                             icon="trash-2"
-                                            aria-label={block.type === 'text' ? 'Supprimer le paragraphe' : "Supprimer l'image"}
+                                            aria-label={DELETE_LABELS[block.type]}
                                             onClick={() => onChange(blocks.filter((candidate) => candidate.id !== block.id))}
                                         />
                                     </span>
                                 </div>
                                 <div className="p-2">
-                                    {block.type === 'text' ? (
+                                    {block.type === 'text' && (
                                         <ConditionalTextarea
                                             label={label}
                                             value={block.text}
                                             maxLength={GRAPH_LIMITS.blockTextLength}
                                             variables={variables}
-                                            onChange={(text) => onChange(blocks.map((candidate) => (candidate.id === block.id ? { ...block, text } : candidate)))}
+                                            onChange={(text) => update({ ...block, text })}
                                         />
-                                    ) : (
-                                        <p className="truncate text-xs text-muted">{block.alt || block.src || 'Image'} — modifiable à l&apos;étape médias.</p>
+                                    )}
+                                    {block.type === 'image' && (
+                                        <ImageBlockEditor
+                                            block={block}
+                                            media={mediaById.get(block.media)}
+                                            onChange={update}
+                                            onReplace={() => setPicking({ kind: 'image', blockId: block.id })}
+                                        />
+                                    )}
+                                    {block.type === 'sound' && (
+                                        <SoundBlockEditor
+                                            block={block}
+                                            media={mediaById.get(block.media)}
+                                            onChange={update}
+                                            onReplace={() => setPicking({ kind: 'sound', blockId: block.id })}
+                                        />
+                                    )}
+                                    {block.type === 'stop-ambience' && (
+                                        <p className="text-sm text-muted">Coupe l&apos;ambiance en arrivant sur cette page.</p>
                                     )}
                                 </div>
                             </li>
@@ -235,22 +376,30 @@ export function BlocksEditor(
             )}
             {/* Rien n'est coupé : les boutons passent à la ligne si besoin (retour du PO 2026-12-04) */}
             <div className="flex flex-wrap gap-2">
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    icon="type"
-                    disabled={blocks.length >= GRAPH_LIMITS.blocksPerNode}
-                    onClick={() => onChange([...blocks, { id: newId('b'), type: 'text', text: '' }])}
-                >
+                <Button variant="secondary" size="sm" icon="type" disabled={full} onClick={() => add({ id: newId('b'), type: 'text', text: '' })}>
                     Ajouter un paragraphe
                 </Button>
-                <Button variant="secondary" size="sm" icon="image" disabled title="Bientôt">Image</Button>
-                <Button variant="secondary" size="sm" icon="music" disabled title="Bientôt">Son</Button>
+                <Button variant="secondary" size="sm" icon="image" disabled={full} onClick={() => setPicking({ kind: 'image' })}>Image</Button>
+                <Button variant="secondary" size="sm" icon="music" disabled={full} onClick={() => setPicking({ kind: 'sound' })}>Son</Button>
+                <Button variant="secondary" size="sm" icon="volume-2" disabled={full} onClick={() => add({ id: newId('b'), type: 'stop-ambience' })}>
+                    Arrêter l&apos;ambiance
+                </Button>
             </div>
             <p className="text-xs text-muted">
                 Variable : <code className="font-mono text-primary-text">{'{{nom}}'}</code> · Condition :{' '}
                 <code className="font-mono text-primary-text">{'{{si …}} … {{fin}}'}</code>
             </p>
+            {picking && (
+                <MediaPicker
+                    kind={picking.kind}
+                    open
+                    onClose={() => {
+                        latest.current.picking = null
+                        setPicking(null)
+                    }}
+                    onPick={(media) => pick(media, picking)}
+                />
+            )}
         </div>
     )
 }

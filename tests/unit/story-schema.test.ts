@@ -12,11 +12,15 @@ import {
   nextEdge,
   noteNode,
   pageNode,
+  graphWithBlocks,
+  imageBlock,
   publishableGraph,
   routeEdge,
   routerNode,
   startNode,
+  soundBlock,
   startOnlyGraph,
+  stopAmbienceBlock,
   variable,
   type Json,
 } from "../helpers/story-graph"
@@ -69,7 +73,7 @@ describe("storyGraphSchema — graphes valides", () => {
 
   it("accepte un même id de bloc dans deux nœuds différents (unicité par nœud)", () => {
     const graph = graphOf(
-      [startNode(), pageNode("p1", { blocks: [{ id: "b", type: "text", text: "a" }] }), pageNode("p2", { blocks: [{ id: "b", type: "image", src: "https://exemple.fr/i.png", alt: "" }] })],
+      [startNode(), pageNode("p1", { blocks: [{ id: "b", type: "text", text: "a" }] }), pageNode("p2", { blocks: [{ id: "b", type: "image", media: "m1", alt: "" }] })],
       [nextEdge("n1", "start", "p1")],
     )
     expect(accepts(graph)).toBe(true)
@@ -262,6 +266,53 @@ describe("storyGraphSchema — règle 6 : aiguillage et sortie « sinon »", () 
       ],
     )
     expect(accepts(graph)).toBe(true)
+  })
+})
+
+describe("storyGraphSchema — blocs de médias (ADR 0039)", () => {
+  const MEDIA = "0b5c1c0e-6f0a-4d0e-9d57-4f6f3c1d2a11" // un UUID est un id de média valide
+
+  it("accepte un bloc image, un bloc son (effet / ambiance, avec ou sans boucle) et « Arrêter l'ambiance »", () => {
+    const blocks = [
+      imageBlock("b1", MEDIA, "Un phare"),
+      soundBlock("b2", MEDIA, "effect", false),
+      soundBlock("b3", MEDIA, "ambience", true),
+      stopAmbienceBlock("b4"),
+    ]
+    expect(accepts(graphWithBlocks(blocks))).toBe(true)
+  })
+
+  it("accepte les blocs de médias aussi sur une fin", () => {
+    expect(accepts(graphWithBlocks([], [imageBlock("b1", MEDIA), stopAmbienceBlock("b2")]))).toBe(true)
+  })
+
+  it("accepte un texte alternatif vide (brouillon : c'est un diagnostic, pas une erreur de forme)", () => {
+    expect(accepts(graphWithBlocks([imageBlock("b1", MEDIA, "")]))).toBe(true)
+  })
+
+  it("refuse un ancien bloc image à URL (`src`) : jamais d'URL externe", () => {
+    const legacy = { id: "b1", type: "image", src: "https://exemple.fr/i.png", alt: "" }
+    expect(accepts(graphWithBlocks([legacy]))).toBe(false)
+  })
+
+  it.each([
+    ["une URL", "https://exemple.fr/i.png"],
+    ["une valeur vide", ""],
+    ["plus de 64 caractères", "a".repeat(65)],
+  ])("refuse un `media` qui est %s (id de média : 1 à 64 caractères [A-Za-z0-9_-])", (_label, media) => {
+    expect(accepts(graphWithBlocks([imageBlock("b0", MEDIA)]))).toBe(true) // témoin : seul `media` change
+    expect(accepts(graphWithBlocks([imageBlock("b1", media)]))).toBe(false)
+    expect(accepts(graphWithBlocks([soundBlock("b2", media)]))).toBe(false)
+  })
+
+  it("refuse un texte alternatif de plus de 500 caractères", () => {
+    expect(accepts(graphWithBlocks([imageBlock("b1", MEDIA, "a".repeat(501))]))).toBe(false)
+    expect(accepts(graphWithBlocks([imageBlock("b1", MEDIA, "a".repeat(500))]))).toBe(true)
+  })
+
+  it("refuse un bloc son dont le mode n'est ni `effect` ni `ambience`, ou dont `loop` n'est pas un booléen", () => {
+    expect(accepts(graphWithBlocks([{ ...soundBlock("b1", MEDIA), mode: "music" }]))).toBe(false)
+    expect(accepts(graphWithBlocks([{ ...soundBlock("b1", MEDIA), loop: "oui" }]))).toBe(false)
   })
 })
 

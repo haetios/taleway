@@ -85,6 +85,7 @@ jobs:
           export RATE_LIMIT_SETTINGS="20"
           export RATE_LIMIT_LOGOUT="30"
           export RATE_LIMIT_EMAIL_CHANGE="30"
+          export RATE_LIMIT_MEDIA_UPLOAD="200"
           nohup pnpm start > next.log 2>&1 &
           echo $! > next.pid
           timeout 90 bash -c 'until curl -sf http://localhost:3000 -o /dev/null; do

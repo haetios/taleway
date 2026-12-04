@@ -10,14 +10,18 @@ import {
   choiceEdge,
   endNode,
   graphOf,
+  graphWithBlocks,
+  imageBlock,
   nextEdge,
   noteNode,
   pageNode,
   publishableGraph,
   routeEdge,
   routerNode,
+  soundBlock,
   startNode,
   startOnlyGraph,
+  stopAmbienceBlock,
   variable,
   type Json,
 } from "../helpers/story-graph"
@@ -266,5 +270,35 @@ describe("diagnose — texte conditionnel {{si}}", () => {
     const graph = publishableGraph()
     ;(graph.nodes as Json[]).push({ ...noteNode("note1"), data: { text: "{{si" } })
     expect(codes(graph)).toEqual([])
+  })
+})
+
+describe("diagnose — image-without-alt (ADR 0039)", () => {
+  const MEDIA = "0b5c1c0e-6f0a-4d0e-9d57-4f6f3c1d2a11"
+
+  it("signale une image dont le texte alternatif est vide, sur la page", () => {
+    expect(codes(graphWithBlocks([imageBlock("b1", MEDIA, "")]))).toEqual(["image-without-alt:p1"])
+  })
+
+  it("un texte alternatif fait d'espaces seuls compte comme vide", () => {
+    expect(codes(graphWithBlocks([imageBlock("b1", MEDIA, "   ")]))).toEqual(["image-without-alt:p1"])
+  })
+
+  it("signale aussi une image sans texte alternatif sur une fin", () => {
+    expect(codes(graphWithBlocks([], [imageBlock("b1", MEDIA, "")]))).toEqual(["image-without-alt:e1"])
+  })
+
+  it("image avec texte alternatif, sons et « Arrêter l'ambiance » : aucun diagnostic", () => {
+    const blocks = [imageBlock("b1", MEDIA, "Un phare"), soundBlock("b2", MEDIA, "ambience", true), stopAmbienceBlock("b3")]
+    expect(codes(graphWithBlocks(blocks))).toEqual([])
+    expect(publishable(graphWithBlocks(blocks))).toBe(true)
+  })
+
+  it("un diagnostic par nœud, même avec plusieurs images fautives", () => {
+    expect(codes(graphWithBlocks([imageBlock("b1", MEDIA, ""), imageBlock("b2", MEDIA, " ")]))).toEqual(["image-without-alt:p1"])
+  })
+
+  it("bloque la publication", () => {
+    expect(publishable(graphWithBlocks([imageBlock("b1", MEDIA, "")]))).toBe(false)
   })
 })

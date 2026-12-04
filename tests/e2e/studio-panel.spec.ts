@@ -3,7 +3,7 @@
  * « Panneau latéral (image, son, paragraphe, variables, évenement, etc.) » ; décisions PO 2026-12-04,
  * docs/DESIGN.md §5 « Étape panneau latéral », docs/STORY-GRAPH.md « Texte »).
  * Périmètre : panneau « Élément » (Début, page, fin, aiguillage, note, choix, sortie d'aiguillage), onglet « Variables »,
- * `{{nom}}` vérifié. Hors périmètre ici : `{{si}}`, médias (Image / Son désactivés), déclencheurs, réglages.
+ * `{{nom}}` vérifié. Hors périmètre ici : `{{si}}` (studio-text-conditions.spec.ts), médias (studio-media.spec.ts), déclencheurs, réglages.
  * Les fixtures sont créées via l'API ; les enregistrements sont relus via l'API (sauvegarde automatique ~1 s).
  * Chaque test crée son utilisateur : quota de création 10 histoires/h/utilisateur (une histoire par test).
  */
@@ -239,14 +239,7 @@ test.describe("Studio — panneau : page", () => {
         await expect(field(page, "Paragraphe 2")).toHaveCount(0)
     })
 
-    // Médias = étape suivante (téléversement) : les boutons existent mais ne font rien.
-    test("les boutons « Image » et « Son » sont désactivés", async ({ page }) => {
-        await openWith(page, lighthouse())
-        await selectAndWait(page, PAGE, "Le phare")
-
-        await expect(panelButton(page, /^Image/)).toBeDisabled()
-        await expect(panelButton(page, /^Son/)).toBeDisabled()
-    })
+    // Les boutons « Image », « Son » et « Arrêter l'ambiance » (désactivés avant l'étape médias) : tests/e2e/studio-media.spec.ts.
 
     test("« Supprimer la page » (pied du panneau) supprime le nœud du canevas", async ({ page }) => {
         const slug = await openWith(page, lighthouse())

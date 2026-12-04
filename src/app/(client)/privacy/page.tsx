@@ -6,7 +6,8 @@ export const metadata: Metadata = { title: "Politique de confidentialité — Ta
 /**
  * Politique de confidentialité (RGPD + loi Informatique et Libertés), d'après le fonctionnement réel
  * du site au 2026-12-03 : connexion par code e-mail ou OAuth (Google, Discord), profil (pseudo, bio),
- * histoires, marque-pages, cookies de session uniquement, compteurs anti-abus (Redis).
+ * histoires, médias téléversés (images, sons : ADR 0039), marque-pages, cookies de session uniquement,
+ * compteurs anti-abus (Redis).
  * À mettre à jour à chaque nouveau traitement (paiements, statistiques, newsletter…).
  */
 export default function PrivacyPage() {
@@ -36,6 +37,11 @@ export default function PrivacyPage() {
                         tes publications.
                     </li>
                     <li><strong>Contenus</strong> : tes histoires (brouillons et publiées) et tes marque-pages (position et variables de lecture de chaque histoire commencée).</li>
+                    <li>
+                        <strong>Médias</strong> : les images et les sons que tu téléverses dans tes histoires, avec leur
+                        nom de fichier et leur taille. Chaque fichier est accessible par un lien public impossible à
+                        deviner, y compris dans un brouillon : toute personne qui obtient ce lien peut l&apos;ouvrir.
+                    </li>
                     <li><strong>Données techniques</strong> : cookies de session, adresse IP et journaux techniques, utilisés pour la sécurité.</li>
                 </ul>
                 <p>Ton adresse e-mail n&apos;est jamais affichée publiquement. Ton pseudo, ta bio, ta date d&apos;inscription et tes histoires publiées sont visibles par tous.</p>
@@ -59,7 +65,7 @@ export default function PrivacyPage() {
             <LegalSection title="4. Destinataires et prestataires">
                 <p>Tes données ne sont ni vendues ni louées. Elles sont traitées, pour le compte de l&apos;éditeur, par :</p>
                 <ul>
-                    <li><strong>Supabase</strong> : base de données et authentification ;</li>
+                    <li><strong>Supabase</strong> : base de données, authentification et stockage des médias ;</li>
                     <li><strong>Vercel</strong> : hébergement du site ;</li>
                     <li><strong>Upstash</strong> : compteurs temporaires de limitation des abus ;</li>
                     <li><strong>Resend</strong> : envoi des e-mails ;</li>
@@ -74,7 +80,8 @@ export default function PrivacyPage() {
 
             <LegalSection title="5. Durées de conservation">
                 <ul>
-                    <li><strong>Compte, histoires et marque-pages</strong> : tant que ton compte existe. Sa suppression efface immédiatement ton compte, ton profil, tes histoires et tes marque-pages.</li>
+                    <li><strong>Compte, histoires, médias et marque-pages</strong> : tant que ton compte existe. Sa suppression efface immédiatement ton compte, ton profil, tes histoires, leurs médias et tes marque-pages.</li>
+                    <li><strong>Médias</strong> : supprimer un média depuis le studio efface aussitôt le fichier.</li>
                     <li><strong>Codes de connexion</strong> : 1 heure au plus.</li>
                     <li><strong>Compteurs anti-abus</strong> : de quelques minutes à quelques heures.</li>
                     <li><strong>Journaux techniques et sauvegardes des prestataires</strong> : durée limitée, selon leur cycle de rotation.</li>

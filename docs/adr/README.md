@@ -49,3 +49,4 @@ Les ADR 0001 à 0006 (octobre 2026) ont été reconstitués a posteriori depuis 
 | [0036](0036-petits-changements-sans-tests.md) | Petits changements sans nouveaux tests | 2026-12-04 | Acceptée |
 | [0037](0037-bilan-de-fin-de-tache.md) | Une session par tâche, bilan de fin de tâche | 2026-12-04 | Acceptée |
 | [0038](0038-studio-texte-conditionnel.md) | Studio : écrire le texte conditionnel {{si}} (accolades auto, autocomplétion, coloration) | 2026-12-04 | Acceptée |
+| [0039](0039-studio-medias.md) | Studio : médias (images et sons téléversés, médiathèque, ambiance) | 2026-12-04 | Acceptée |

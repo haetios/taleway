@@ -37,7 +37,7 @@ async function Canvas({ params }: { params: PageProps<"/studio/[slug]">["params"
     return (
         <>
             <div className="hidden min-h-dvh flex-col lg:flex">
-                <StudioEditor slug={story.slug} title={story.title} graph={story.graph} />
+                <StudioEditor slug={story.slug} title={story.title} graph={story.graph} media={story.media} />
             </div>
             <div className="flex flex-1 lg:hidden">
                 <Message text="Le studio s'utilise sur un écran plus large." action={<BackToList />} />

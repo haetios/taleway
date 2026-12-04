@@ -8,4 +8,5 @@ export const DIAGNOSTIC_LABELS: Record<DiagnosticCode, string> = {
     'unreachable-node': 'Jamais atteint depuis le Début',
     'unknown-variable': 'Variable inconnue dans le texte',
     'text-syntax-error': 'Erreur de syntaxe dans le texte',
+    'image-without-alt': 'Image sans texte alternatif',
 }

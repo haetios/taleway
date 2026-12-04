@@ -10,6 +10,7 @@ src/story/
   schema.ts        storyGraphSchema (zod) : forme + intégrité → 400 à la sauvegarde
   create.ts        createStoryGraph() : graphe d'une nouvelle histoire (Début seul)
   diagnostics.ts   diagnose(graph) / isPublishable(graph) : alertes bloquantes pour la publication
+  media.ts         mediaUsage(graph) (blocs par média) / removeMedia(graph, mediaId) : médias des blocs
   (à venir)        engine.ts (moteur de lecture), twine/ (import Twine, voir plus bas)
 ```
 
@@ -32,7 +33,7 @@ StoryGraph = { version: 1, variables: Variable[], nodes: StoryNode[], edges: Sto
 | `Comparison` | `{ var, op, value }` | `op` : `==` `!=` (tous types), `>=` `<=` `>` `<` (nombres seulement) |
 | `Conditions` | `Comparison[][]` | OU de groupes ET : `[[a, b], [c]]` = (a ET b) OU c ; `[]` = toujours vrai ; groupe vide interdit |
 | `Effect` | `{ var, op, value }` | `op` : `=` (tous types), `+=` `-=` (nombres seulement) |
-| `Block` | `{ id, type: 'text', text }` \| `{ id, type: 'image', src, alt }` | texte ≤ 20 000 ; `src` vide ou URL `http(s)` ≤ 2 048 ; `alt` ≤ 500 |
+| `Block` | `{ id, type: 'text', text }` \| `{ id, type: 'image', media, alt }` \| `{ id, type: 'sound', media, mode, loop }` \| `{ id, type: 'stop-ambience' }` | texte ≤ 20 000 ; `media` = id d'un média de la médiathèque de l'histoire (format d'id, jamais d'URL) ; `alt` ≤ 500 ; `mode` : `effect` (joue sur la page) \| `ambience` (continue sur les pages suivantes) ; `loop` booléen ; `stop-ambience` coupe l'ambiance (ADR 0039) |
 
 Nœuds (`{ id, type, position: { x, y }, data }`, coordonnées finies) :
 
@@ -80,6 +81,9 @@ Un graphe enregistré est toujours **bien formé** ; il peut être incomplet (br
 5. Conditions et effets : variable existante, opérateur permis pour son type, valeur du type de la variable.
    Idem pour `initial`.
 6. Aiguillage : au plus une sortie `default`, sans condition.
+7. Médias (contrôlé par l'API, pas par `storyGraphSchema` qui ne connaît pas la base) : chaque bloc `image` / `sound`
+   cite un média **validé** de cette histoire, du même type (`image` / `sound`). Supprimer un média retire ses blocs
+   (`removeMedia`, `@/story/media`).
 
 ## Diagnostics (publication refusée : 409)
 
@@ -94,6 +98,7 @@ Un graphe enregistré est toujours **bien formé** ; il peut être incomplet (br
 | `unreachable-node` | page / fin / aiguillage | inatteignable depuis le Début (arêtes suivies sans tenir compte des conditions) |
 | `unknown-variable` | page / fin | un bloc de texte nomme une variable inexistante (`{{nom}}` ou dans une condition `{{si}}`) |
 | `text-syntax-error` | page / fin | un bloc de texte a une erreur de syntaxe ou de type (voir « Texte ») |
+| `image-without-alt` | page / fin | un bloc image a un texte alternatif vide (espaces seuls compris) |
 
 Les notes et le Début ne sont jamais « inatteignables ». Un graphe enregistré illisible (ancien `{}`) n'est pas
 publiable.

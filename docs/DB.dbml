@@ -37,6 +37,22 @@ table bookmarks {
     }
 }
 
+table story_media {
+    id uuid [pk, default: `gen_random_uuid()`]
+    story_id integer [ref: > stories.id, not null, delete: cascade]
+    kind media_kind [not null]
+    name varchar(255) [not null, note: 'nom du fichier chez l\'auteur']
+    mime varchar(50) [not null]
+    size integer [not null, note: 'octets : taille annoncée tant que l\'envoi n\'est pas validé, puis taille réelle']
+    path text [unique, not null, note: 'chemin dans l\'espace Storage story-media : {storyId}/{uuid} (lien secret, ADR 0039)']
+    ready_at timestamp [note: 'null = envoi en cours (compté dans le quota, effacé après 1 h)']
+    created_at timestamp [not null]
+
+    indexes {
+        story_id
+    }
+}
+
 // table libraries {
 //     profile_id uuid [ref: > profiles.id]
 //     story_id integer [ref: > stories.id]
@@ -69,6 +85,10 @@ enum categories {
     historical
     detective
     fantasy
+}
+enum media_kind {
+    image
+    sound
 }
 enum email_change_side {
     current

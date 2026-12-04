@@ -51,5 +51,11 @@ export function useHistory<T>(current: T, restore: (snapshot: T) => void) {
         sync()
     }, [sync])
 
-    return { commit, undo, redo, canUndo: counts.undo > 0, canRedo: counts.redo > 0 }
+    /** Réécrit tous les instantanés (ex. média supprimé partout : ses blocs ne doivent revenir par aucune annulation). */
+    const rewrite = useCallback((fn: (snapshot: T) => T) => {
+        past.current = past.current.map(fn)
+        future.current = future.current.map(fn)
+    }, [])
+
+    return { commit, undo, redo, rewrite, canUndo: counts.undo > 0, canRedo: counts.redo > 0 }
 }

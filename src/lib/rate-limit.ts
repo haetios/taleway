@@ -42,6 +42,14 @@ export const storyEditionLimiter = new RateLimiterRedis({
     duration: 3600
 });
 
+/** Envois de médias (POST /api/story/{slug}/media) : 60/h et par utilisateur. */
+export const mediaUploadLimiter = new RateLimiterRedis({
+    storeClient: redis,
+    keyPrefix: "rl_media_upload",
+    points: Number(process.env.RATE_LIMIT_MEDIA_UPLOAD ?? 60),
+    duration: 3600
+});
+
 /** Suppressions (DELETE story, DELETE bookmark) : 10/h et par utilisateur. */
 export const deletionLimiter = new RateLimiterRedis({
     storeClient: redis,

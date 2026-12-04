@@ -9,6 +9,7 @@ Contrat : `docs/API.yml` (OpenAPI) — à mettre à jour dans la même étape qu
 - Auth passwordless : **OTP par email** (code 6 chiffres), pas de mot de passe, pas de magic link. `signInWithOtp({ email, options: { shouldCreateUser: true } })` → `verifyOtp({ email, token, type: "email" })`. `profiles.id` = `auth.users.id` (l'id vient de la session, pas de `defaultRandom`).
 - Rate limit : `src/lib/rate-limit.ts` (un limiteur par action, `RATE_LIMIT_*` en env, noms identiques dans `ci.yml`) ; 429 + `Retry-After` ; clé = `user.id` APRÈS auth, jamais un id d'URL.
 - Listes paginées : `s200(data, meta)` → `{ data, meta }`. Body JSON : toujours `parseJsonBody` (`src/lib/parse-json-body.ts`).
+- Médias : `story/[slug]/media` (GET liste + quota, POST réserve l'envoi) et `story/[slug]/media/[id]` (PUT `{status:'ready'}` valide, DELETE supprime partout) — logique dans `services/story-media.ts`, rate limit `mediaUploadLimiter` (`RATE_LIMIT_MEDIA_UPLOAD`).
 - Après tout changement de route : `pnpm test` (intégration) — voir `tests/CLAUDE.md`.
 
 ## Erreurs rencontrées

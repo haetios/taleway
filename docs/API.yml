@@ -294,7 +294,9 @@ paths:
       description: |
         Édition partielle : seuls les champs fournis sont mis à jour.
         Le slug n'est pas éditable (identifiant de la ressource).
-        `graph` mal formé (forme, limites, intégrité : docs/STORY-GRAPH.md) → 400.
+        `graph` mal formé (forme, limites, intégrité : docs/STORY-GRAPH.md) → 400,
+        y compris un bloc image / son dont le média n'est pas un média validé de
+        cette histoire, du bon type.
         Publication : une histoire ne peut ni devenir ni rester `published`
         tant que son graphe (envoyé, sinon stocké) a des diagnostics → 409,
         rien n'est modifié. Dépublier (`status: draft`) reste toujours possible.
@@ -345,6 +347,154 @@ paths:
           description: Histoire archivée
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/story/{slug}/media:
+    parameters:
+      - $ref: '#/components/parameters/SlugParam'
+
+    get:
+      summary: Médiathèque de son histoire
+      description: |
+        Médias envoyés (images et sons, ADR 0039), plus récents d'abord, et
+        occupation du quota (100 Mo par histoire, envois en cours compris).
+        Propriétaire seulement, histoire non archivée ; sinon 404.
+      tags: [Media]
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Médias et quota
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Media'
+                  meta:
+                    $ref: '#/components/schemas/MediaQuota'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Préparer l'envoi d'un média
+      description: |
+        Étape 1/3 de l'envoi (le fichier ne passe pas par le serveur du site) :
+        réserve la place et renvoie une URL d'envoi signée. Étape 2 : le
+        navigateur envoie le fichier (`PUT uploadUrl`, en-tête `Content-Type`
+        = `mime`). Étape 3 : `PUT /api/story/{slug}/media/{id}`.
+        Formats : `image/jpeg`, `image/png`, `image/webp`, `image/gif` (≤ 5 Mo) ;
+        `audio/mpeg`, `audio/ogg`, `audio/mp4` (`audio/x-m4a` accepté et
+        ramené à `audio/mp4`) (≤ 10 Mo). Format ou taille refusés → 400 ;
+        quota de l'histoire dépassé → 409. Un envoi non validé dans l'heure
+        est effacé.
+      tags: [Media]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, mime, size]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 255, description: Nom du fichier }
+                mime: { type: string }
+                size: { type: integer, minimum: 1, description: Taille en octets }
+      responses:
+        '201':
+          description: Envoi préparé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [id, uploadUrl, mime]
+                    properties:
+                      id: { type: string, format: uuid }
+                      uploadUrl: { type: string, format: uri }
+                      mime: { type: string, description: Type à envoyer (normalisé) }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Quota de l'histoire dépassé (`detail` : « Story media quota exceeded »)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/story/{slug}/media/{id}:
+    parameters:
+      - $ref: '#/components/parameters/SlugParam'
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+
+    put:
+      summary: Valider l'envoi d'un média
+      description: |
+        Étape 3/3 : le serveur contrôle le fichier réellement envoyé (présent,
+        taille ≤ limite et ≤ quota, contenu conforme au type annoncé). Refusé
+        → fichier et réservation effacés, 400. Déjà validé → 200 sans effet.
+      tags: [Media]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ready] }
+      responses:
+        '200':
+          description: Média disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Media'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Supprimer un média partout
+      description: |
+        Efface le fichier et retire du graphe tous les blocs qui l'utilisent
+        (pages et fins), en une transaction avec l'histoire. Une histoire
+        publiée reste publiée.
+      tags: [Media]
+      security:
+        - cookieAuth: []
+      responses:
+        '204':
+          description: Média supprimé
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -755,6 +905,23 @@ components:
             $ref: '#/components/schemas/Error'
 
   schemas:
+    Media:
+      type: object
+      required: [id, kind, name, mime, size, url, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [image, sound] }
+        name: { type: string }
+        mime: { type: string }
+        size: { type: integer, description: Octets }
+        url: { type: string, format: uri, description: Lien public à nom aléatoire }
+        createdAt: { type: string, format: date-time }
+    MediaQuota:
+      type: object
+      required: [used, quota]
+      properties:
+        used: { type: integer, description: Octets occupés (envois en cours compris) }
+        quota: { type: integer, description: '104 857 600 (100 Mo)' }
     Error:
       type: object
       properties:

@@ -37,15 +37,12 @@ const variable = z.object({
     visible: z.boolean(),
 })
 
-/** Image : vide (pas encore choisie) ou URL http(s) — jamais `javascript:` ni `data:`. */
-const imageSrc = z.string().max(L.imageSrcLength).refine(
-    (src) => src === '' || (URL.canParse(src) && ['http:', 'https:'].includes(new URL(src).protocol)),
-    'Image source must be an http(s) URL',
-)
-
 const block = z.discriminatedUnion('type', [
     z.object({ id, type: z.literal('text'), text: z.string().max(L.blockTextLength) }),
-    z.object({ id, type: z.literal('image'), src: imageSrc, alt: z.string().max(L.imageAltLength) }),
+    // `media` = id d'un média de l'histoire (jamais une URL) ; son existence est contrôlée par l'API (intégrité 7)
+    z.object({ id, type: z.literal('image'), media: id, alt: z.string().max(L.imageAltLength) }),
+    z.object({ id, type: z.literal('sound'), media: id, mode: z.enum(['effect', 'ambience']), loop: z.boolean() }),
+    z.object({ id, type: z.literal('stop-ambience') }),
 ])
 const blocks = z.array(block).max(L.blocksPerNode)
 const title = z.string().max(L.titleLength)

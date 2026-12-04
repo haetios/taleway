@@ -12,6 +12,8 @@ export type DiagnosticCode =
     | 'unknown-variable'
     /** Un bloc texte d'une page ou d'une fin a une erreur de syntaxe ou de type (`{{si}}` sans `{{fin}}`…) */
     | 'text-syntax-error'
+    /** Un bloc image d'une page ou d'une fin a un texte alternatif vide (ADR 0039) */
+    | 'image-without-alt'
 export type Diagnostic = { code: DiagnosticCode, nodeId: string }
 
 /** Ids des nœuds atteignables depuis le Début, en suivant toutes les arêtes (conditions ignorées). */
@@ -59,6 +61,9 @@ export function diagnose(graph: StoryGraph): Diagnostic[] {
                 .map((issue) => issue.code))
             if (codes.has('syntax')) diagnostics.push({ code: 'text-syntax-error', nodeId: node.id })
             if (codes.has('unknown-variable')) diagnostics.push({ code: 'unknown-variable', nodeId: node.id })
+            if (node.data.blocks.some((block) => block.type === 'image' && block.alt.trim() === '')) {
+                diagnostics.push({ code: 'image-without-alt', nodeId: node.id })
+            }
         }
     }
     return diagnostics

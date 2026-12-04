@@ -152,9 +152,9 @@ export async function PUT(
     const edition = await editOwnStory(user.id, validSlug, validBody)
 
     if (!edition.ok) {
-        return edition.reason === 'not-found'
-            ? s404('Story not found')
-            : s409(`Story is not publishable (${edition.codes.join(', ')})`)
+        if (edition.reason === 'not-found') return s404('Story not found')
+        if (edition.reason === 'invalid-media') return s400('Graph cites a media that is not a ready media of this story')
+        return s409(`Story is not publishable (${edition.codes.join(', ')})`)
     }
 
     return s200(edition.story)

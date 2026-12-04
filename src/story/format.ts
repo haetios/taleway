@@ -43,9 +43,18 @@ export const NUMERIC_EFFECT_OPS: readonly EffectOp[] = ['+=', '-=']
 
 export type Position = { x: number, y: number }
 
+/** Son : `effect` = joue sur la page ; `ambience` = continue sur les pages suivantes (ADR 0039). */
+export type SoundMode = 'effect' | 'ambience'
+
+/**
+ * Bloc de contenu. Image et son citent un média de la médiathèque de l'histoire par son id (`media`),
+ * jamais une URL (ADR 0039) ; `stop-ambience` coupe l'ambiance en cours.
+ */
 export type Block =
     | { id: string, type: 'text', text: string }
-    | { id: string, type: 'image', src: string, alt: string }
+    | { id: string, type: 'image', media: string, alt: string }
+    | { id: string, type: 'sound', media: string, mode: SoundMode, loop: boolean }
+    | { id: string, type: 'stop-ambience' }
 
 export type EndKind = 'victory' | 'defeat' | 'neutral' | 'secret'
 
@@ -143,7 +152,6 @@ export const GRAPH_LIMITS = {
     titleLength: 120,
     labelLength: 200,
     blockTextLength: 20_000,
-    imageSrcLength: 2048,
     imageAltLength: 500,
     noteLength: 5000,
 } as const

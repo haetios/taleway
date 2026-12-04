@@ -14,8 +14,11 @@ import { cn } from "@/lib/cn"
 import { diagnose, type DiagnosticCode } from "@/story/diagnostics"
 import { canConnect, connect, createNode, removeElements, type AddableNodeType } from "@/story/edit"
 import type { Position, StoryGraph, Variable } from "@/story/format"
+import { removeMedia } from "@/story/media"
 import { storyGraphSchema } from "@/story/schema"
+import type { MediaDto, MediaQuota } from "@/services/story-media"
 import { PanelContext, type PanelActions } from "../panel/context"
+import { MediaContext, useMediaLibrary } from "../panel/media"
 import type { Selection } from "../panel/ElementPanel"
 import { SidePanel, type PanelTab } from "../panel/SidePanel"
 import { variableNameError } from "../panel/VariablesPanel"
@@ -37,10 +40,13 @@ import { useHistory } from "./useHistory"
  * moteur (`@/story/edit`, `@/story/diagnostics`) et l'enregistrement. Toute modification produit un nouveau graphe,
  * appliqué par `apply` (une étape d'annulation par `commit`).
  */
-export function StudioEditor({ slug, title, graph }: { slug: string, title: string, graph: StoryGraph }) {
+export function StudioEditor(
+    { slug, title, graph, media }:
+    { slug: string, title: string, graph: StoryGraph, media: { data: MediaDto[], meta: MediaQuota } }
+) {
     return (
         <ReactFlowProvider>
-            <Editor slug={slug} title={title} initialGraph={graph} />
+            <Editor slug={slug} title={title} initialGraph={graph} initialMedia={media} />
         </ReactFlowProvider>
     )
 }
@@ -71,7 +77,10 @@ function isTyping(target: EventTarget | null): boolean {
     return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 }
 
-function Editor({ slug, title, initialGraph }: { slug: string, title: string, initialGraph: StoryGraph }) {
+function Editor(
+    { slug, title, initialGraph, initialMedia }:
+    { slug: string, title: string, initialGraph: StoryGraph, initialMedia: { data: MediaDto[], meta: MediaQuota } }
+) {
     const flow = useReactFlow<FlowNode, FlowEdge>()
     const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initialGraph.nodes.map(toFlowNode))
     const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(initialGraph.edges.map(toFlowEdge))
@@ -111,7 +120,18 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
         // Les brouillons de noms se rapportent à l'état quitté : on repart des noms enregistrés
         setNameDrafts({})
     })
-    const { commit } = history
+    const { commit, rewrite } = history
+
+    // Média supprimé partout (ADR 0039) : l'API a déjà retiré ses blocs du graphe enregistré ; on les retire de
+    // l'état et de tous les instantanés d'annulation (ils citeraient un média disparu : sauvegarde refusée).
+    const withoutMedia = useCallback((list: FlowNode[], mediaId: string) => (
+        removeMedia({ ...initialGraph, nodes: list } as StoryGraph, mediaId).nodes as FlowNode[]
+    ), [initialGraph])
+    const onMediaRemoved = useCallback((mediaId: string) => {
+        setNodes((current) => withoutMedia(current, mediaId))
+        rewrite((snapshot) => ({ ...snapshot, nodes: withoutMedia(snapshot.nodes, mediaId) }))
+    }, [setNodes, rewrite, withoutMedia])
+    const media = useMediaLibrary(slug, initialMedia, onMediaRemoved)
 
     // ------------------------------------------------------------- Dérivés
 
@@ -540,7 +560,9 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
                     </div>
 
                     <PanelContext.Provider value={panel}>
-                        <SidePanel selection={selection} tab={tab} onTab={setTab} collapsed={collapsed} onCollapse={setCollapsed} />
+                        <MediaContext.Provider value={media}>
+                            <SidePanel selection={selection} tab={tab} onTab={setTab} collapsed={collapsed} onCollapse={setCollapsed} />
+                        </MediaContext.Provider>
                     </PanelContext.Provider>
                 </div>
             </div>
