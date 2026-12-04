@@ -31,7 +31,7 @@ export function nodeTitle(node: StoryNode | FlowNode): string {
 }
 
 /** Nom accessible d'un nœud : « Page Nouvelle page », « Fin Nouvelle fin », « Début », « Note ». */
-function nodeLabel(node: StoryNode): string {
+export function nodeLabel(node: StoryNode): string {
     if (node.type === 'start' || node.type === 'note') return NODE_TYPE_LABELS[node.type]
     return `${NODE_TYPE_LABELS[node.type]} ${nodeTitle(node)}`
 }

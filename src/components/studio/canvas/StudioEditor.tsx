@@ -13,21 +13,28 @@ import { Tooltip } from "@/components/ui/Overlay"
 import { cn } from "@/lib/cn"
 import { diagnose, type DiagnosticCode } from "@/story/diagnostics"
 import { canConnect, connect, createNode, removeElements, type AddableNodeType } from "@/story/edit"
-import type { Position, StoryGraph } from "@/story/format"
+import type { Position, StoryGraph, Variable } from "@/story/format"
+import { storyGraphSchema } from "@/story/schema"
+import { PanelContext, type PanelActions } from "../panel/context"
+import type { Selection } from "../panel/ElementPanel"
+import { SidePanel, type PanelTab } from "../panel/SidePanel"
+import { variableNameError } from "../panel/VariablesPanel"
 import { CanvasContext, type CanvasContextValue } from "./context"
 import { DIAGNOSTIC_LABELS } from "./diagnostic-labels"
 import { edgeTypes } from "./edges"
-import { MARKER, nodeTitle, toFlowEdge, toFlowNode, toGraph, type FlowEdge, type FlowNode } from "./flow"
+import { MARKER, nodeLabel, nodeTitle, toFlowEdge, toFlowNode, toGraph, type FlowEdge, type FlowNode } from "./flow"
 import { minimapColor, nodeTypes } from "./nodes"
 import { SaveStatus } from "./SaveStatus"
 import { useAutosave } from "./useAutosave"
 import { useHistory } from "./useHistory"
 
 /**
- * Canevas du studio (docs/DESIGN.md §5 « Studio », « Étape canevas ») : placement des nœuds au clic, liens par
- * glisser-déposer, suppression, annuler / rétablir, alertes du moteur, sauvegarde automatique.
- * L'état vit dans les nœuds / liens xyflow ; le graphe (`toGraph`) en est dérivé pour les règles du moteur
- * (`@/story/edit`, `@/story/diagnostics`) et l'enregistrement.
+ * Studio (docs/DESIGN.md §5 « Studio », étapes « canevas » et « panneau latéral ») : placement des nœuds au clic,
+ * liens par glisser-déposer, suppression, panneau d'édition (élément sélectionné, variables), annuler / rétablir,
+ * alertes du moteur, sauvegarde automatique.
+ * L'état vit dans les nœuds / liens xyflow + les variables ; le graphe (`toGraph`) en est dérivé pour les règles du
+ * moteur (`@/story/edit`, `@/story/diagnostics`) et l'enregistrement. Toute modification produit un nouveau graphe,
+ * appliqué par `apply` (une étape d'annulation par `commit`).
  */
 export function StudioEditor({ slug, title, graph }: { slug: string, title: string, graph: StoryGraph }) {
     return (
@@ -37,9 +44,9 @@ export function StudioEditor({ slug, title, graph }: { slug: string, title: stri
     )
 }
 
-type Snapshot = { nodes: FlowNode[], edges: FlowEdge[] }
-/** Placement en cours (décision PO 2026-12-03 : l'auteur choisit où poser un nouveau nœud). */
-type Placing = { type: AddableNodeType }
+type Snapshot = { nodes: FlowNode[], edges: FlowEdge[], variables: Variable[] }
+/** Placement en cours (décision PO 2026-12-03 : l'auteur choisit où poser un nouveau nœud) ; `from` : à relier depuis ce nœud. */
+type Placing = { type: AddableNodeType, from?: string }
 
 const TOOLS: { type: AddableNodeType, label: string, icon: IconName, key: string }[] = [
     { type: 'page', label: 'Page', icon: 'file-text', key: 'P' },
@@ -61,22 +68,38 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
     const flow = useReactFlow<FlowNode, FlowEdge>()
     const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initialGraph.nodes.map(toFlowNode))
     const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(initialGraph.edges.map(toFlowEdge))
+    const [variables, setVariables] = useState<Variable[]>(initialGraph.variables)
+    const [tab, setTab] = useState<PanelTab>('element')
+    const [collapsed, setCollapsed] = useState(false)
+    /** Lien créé depuis le panneau : son libellé prend le focus */
+    const [focusEdgeId, setFocusEdgeId] = useState<string | null>(null)
+    /** Noms de variables invalides en cours de saisie (le graphe garde le dernier nom valide) */
+    const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({})
     const [placing, setPlacing] = useState<Placing | null>(null)
     /** Position du curseur dans le canevas (aperçu du nœud à placer) */
     const [ghost, setGhost] = useState<{ x: number, y: number } | null>(null)
     const [alertsOpen, setAlertsOpen] = useState(false)
 
-    // Variables, version… inchangées à cette étape : seuls nœuds et liens sont édités sur le canevas
-    const graph = useMemo(() => toGraph(initialGraph, nodes, edges), [initialGraph, nodes, edges])
+    const graph = useMemo(() => toGraph({ ...initialGraph, variables }, nodes, edges), [initialGraph, variables, nodes, edges])
     const latestGraph = useRef(graph)
     useEffect(() => {
         latestGraph.current = graph
     })
 
-    const autosave = useAutosave(slug, graph)
-    const history = useHistory<Snapshot>({ nodes, edges }, (snapshot) => {
+    // Saisie invalide dans le panneau (ou graphe que l'API refuserait) : rien n'est envoyé
+    const invalid = useMemo(
+        () => Object.entries(nameDrafts).some(([id, draft]) => variables.some((variable) => variable.id === id)
+            && variableNameError(draft, id, variables) !== null)
+            || !storyGraphSchema.safeParse(graph).success,
+        [nameDrafts, variables, graph],
+    )
+    const autosave = useAutosave(slug, graph, { blocked: invalid })
+    const history = useHistory<Snapshot>({ nodes, edges, variables }, (snapshot) => {
         setNodes(snapshot.nodes)
         setEdges(snapshot.edges)
+        setVariables(snapshot.variables)
+        // Les brouillons de noms se rapportent à l'état quitté : on repart des noms enregistrés
+        setNameDrafts({})
     })
     const { commit } = history
 
@@ -106,31 +129,51 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
     // ------------------------------------------------------------- Actions
 
     /**
-     * Applique un graphe produit par le moteur : les nœuds / liens déjà présents gardent leur objet xyflow
-     * (dimensions mesurées, sélection), les nouveaux sont ajoutés. `select` : nouvelle sélection.
+     * Applique un graphe produit par le moteur ou le panneau : les nœuds / liens déjà présents gardent leur objet
+     * xyflow (dimensions mesurées, sélection) avec leurs nouvelles données ; les nouveaux sont ajoutés, les absents
+     * retirés. `select` : nouvelle sélection (sinon, celle d'avant).
      */
     const apply = useCallback((next: StoryGraph, select?: string[]) => {
         const selected = (id: string, previous?: boolean) => (select ? select.includes(id) : Boolean(previous))
         setNodes((all) => {
             const byId = new Map(all.map((node) => [node.id, node]))
             return next.nodes.map((node) => {
-                const existing = byId.get(node.id) ?? toFlowNode(node)
-                return { ...existing, selected: selected(node.id, existing.selected) }
+                const existing = byId.get(node.id)
+                const updated = !existing ? toFlowNode(node)
+                    : existing.data === node.data ? existing
+                        : { ...existing, data: node.data, ariaLabel: nodeLabel(node) } as FlowNode
+                return { ...updated, selected: selected(node.id, existing?.selected) }
             })
         })
         setEdges((all) => {
             const byId = new Map(all.map((edge) => [edge.id, edge]))
             return next.edges.map((edge) => {
-                const existing = byId.get(edge.id) ?? toFlowEdge(edge)
-                return { ...existing, selected: selected(edge.id, existing.selected) }
+                const existing = byId.get(edge.id)
+                const updated = !existing ? toFlowEdge(edge)
+                    : { ...existing, target: edge.target, ...('data' in edge ? { data: edge.data } : {}) } as FlowEdge
+                return { ...updated, selected: selected(edge.id, existing?.selected) }
             })
         })
+        if (next.variables !== latestGraph.current.variables) {
+            setVariables(next.variables)
+            // Liste des variables changée (ajout, suppression, renommage valide) : un brouillon invalide est
+            // abandonné, le champ réaffiche le nom enregistré (évite un brouillon devenu valide mais jamais appliqué)
+            setNameDrafts({})
+        }
     }, [setNodes, setEdges])
 
     const selectEdge = useCallback((id: string) => {
         setPlacing(null)
+        setTab('element')
         setEdges((all) => all.map((edge) => ({ ...edge, selected: edge.id === id })))
         setNodes((all) => all.map((node) => (node.selected ? { ...node, selected: false } : node)))
+    }, [setNodes, setEdges])
+
+    const selectNode = useCallback((id: string) => {
+        setPlacing(null)
+        setTab('element')
+        setNodes((all) => all.map((node) => ({ ...node, selected: node.id === id })))
+        setEdges((all) => all.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)))
     }, [setNodes, setEdges])
 
     const centerOnNode = useCallback((id: string) => {
@@ -181,7 +224,7 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
     function place(event: ReactMouseEvent) {
         if (!placing) return
         const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
-        addNode(placing.type, { x: at.x - PLACE_OFFSET.x, y: at.y - PLACE_OFFSET.y })
+        addNode(placing.type, { x: at.x - PLACE_OFFSET.x, y: at.y - PLACE_OFFSET.y }, placing.from)
         // Outil à usage unique (décision PO 2026-12-04)
         setPlacing(null)
         setGhost(null)
@@ -217,9 +260,42 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
     }, [])
 
     const context: CanvasContextValue = useMemo(
-        () => ({ numbers, outCounts, warnings, variables: initialGraph.variables, selectEdge }),
-        [numbers, outCounts, warnings, initialGraph.variables, selectEdge],
+        () => ({ numbers, outCounts, warnings, variables, selectEdge }),
+        [numbers, outCounts, warnings, variables, selectEdge],
     )
+
+    // ------------------------------------------------------------- Panneau latéral
+
+    /** Élément affiché par le panneau : un seul nœud ou un seul lien sélectionné. */
+    const selection: Selection = useMemo(() => {
+        const selectedNodes = nodes.filter((node) => node.selected)
+        const selectedEdges = edges.filter((edge) => edge.selected)
+        if (selectedNodes.length === 1 && selectedEdges.length === 0) return { kind: 'node', id: selectedNodes[0].id }
+        if (selectedEdges.length === 1 && selectedNodes.length === 0) return { kind: 'edge', id: selectedEdges[0].id }
+        return null
+    }, [nodes, edges])
+
+    const panel: PanelActions = useMemo(() => ({
+        graph,
+        numbers,
+        change: (next, { key, select } = {}) => {
+            if (!next) return
+            commit(key)
+            apply(next, select)
+            const created = select?.length === 1 && next.edges.some((edge) => edge.id === select[0]) ? select[0] : null
+            if (created && !graph.edges.some((edge) => edge.id === created)) setFocusEdgeId(created)
+        },
+        selectNode,
+        selectEdge,
+        focusEdgeId,
+        clearFocusEdge: () => setFocusEdgeId(null),
+        placePageFrom: (sourceId) => setPlacing({ type: 'page', from: sourceId }),
+        nameDrafts,
+        setNameDraft: (variableId, draft) => setNameDrafts((current) => {
+            const rest = Object.fromEntries(Object.entries(current).filter(([id]) => id !== variableId))
+            return draft === null ? rest : { ...rest, [variableId]: draft }
+        }),
+    }), [graph, numbers, commit, apply, selectNode, selectEdge, focusEdgeId, nameDrafts])
 
     const pageCount = nodes.filter((node) => node.type === 'page').length
     const choiceCount = edges.filter((edge) => edge.type === 'choice').length
@@ -253,132 +329,139 @@ function Editor({ slug, title, initialGraph }: { slug: string, title: string, in
                     </div>
                 </div>
 
-                <div
-                    role="region"
-                    aria-label="Canevas"
-                    className="relative min-h-0 flex-1"
-                    onMouseMove={placing ? (event) => {
-                        const bounds = event.currentTarget.getBoundingClientRect()
-                        setGhost({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
-                    } : undefined}
-                    onMouseLeave={() => setGhost(null)}
-                >
-                    <ReactFlow<FlowNode, FlowEdge>
-                        nodes={nodes}
-                        edges={edges}
-                        onNodesChange={onNodesChange}
-                        onEdgesChange={onEdgesChange}
-                        nodeTypes={nodeTypes}
-                        edgeTypes={edgeTypes}
-                        onConnect={onConnect}
-                        onConnectEnd={onConnectEnd}
-                        isValidConnection={isValidConnection}
-                        onNodeDragStart={() => commit()}
-                        onBeforeDelete={onBeforeDelete}
-                        onNodeClick={() => setPlacing(null)}
-                        onEdgeClick={() => setPlacing(null)}
-                        onPaneClick={(event) => {
-                            setAlertsOpen(false)
-                            place(event)
-                        }}
-                        deleteKeyCode={['Delete', 'Backspace']}
-                        // Un seul outil (décision PO 2026-12-03) : glisser = déplacer le canevas, Maj + glisser = sélection
-                        // par zone, Maj + clic = sélection multiple, molette = zoom
-                        panOnDrag
-                        selectionKeyCode="Shift"
-                        multiSelectionKeyCode="Shift"
-                        zoomOnScroll
-                        panOnScroll={false}
-                        defaultEdgeOptions={{ markerEnd: MARKER }}
-                        fitView
-                        fitViewOptions={{ padding: 0.12, minZoom: 0.6, maxZoom: 1 }}
-                        minZoom={0.2}
-                        // Mention « React Flow » masquée (demande PO 2026-12-04 ; xyflow est sous licence MIT)
-                        proOptions={{ hideAttribution: true }}
-                        className={cn(placing && '[&_.react-flow__pane]:cursor-crosshair')}
+                <div className="flex min-h-0 flex-1">
+                    <div
+                        role="region"
+                        aria-label="Canevas"
+                        className="relative min-w-0 flex-1"
+                        onMouseMove={placing ? (event) => {
+                            const bounds = event.currentTarget.getBoundingClientRect()
+                            setGhost({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
+                        } : undefined}
+                        onMouseLeave={() => setGhost(null)}
                     >
-                        <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
-                        <Controls position="bottom-left" showInteractive={false} />
-                        <MiniMap position="bottom-right" pannable zoomable nodeColor={minimapColor} style={{ width: 170, height: 110 }} />
+                        <ReactFlow<FlowNode, FlowEdge>
+                            nodes={nodes}
+                            edges={edges}
+                            onNodesChange={onNodesChange}
+                            onEdgesChange={onEdgesChange}
+                            nodeTypes={nodeTypes}
+                            edgeTypes={edgeTypes}
+                            onConnect={onConnect}
+                            onConnectEnd={onConnectEnd}
+                            isValidConnection={isValidConnection}
+                            onNodeDragStart={() => commit()}
+                            onBeforeDelete={onBeforeDelete}
+                            onNodeClick={() => { setPlacing(null); setTab('element') }}
+                            onEdgeClick={() => { setPlacing(null); setTab('element') }}
+                            onPaneClick={(event) => {
+                                setAlertsOpen(false)
+                                place(event)
+                            }}
+                            deleteKeyCode={['Delete', 'Backspace']}
+                            // Un seul outil (décision PO 2026-12-03) : glisser = déplacer le canevas, Maj + glisser = sélection
+                            // par zone, Maj + clic = sélection multiple, molette = zoom
+                            panOnDrag
+                            selectionKeyCode="Shift"
+                            multiSelectionKeyCode="Shift"
+                            zoomOnScroll
+                            panOnScroll={false}
+                            defaultEdgeOptions={{ markerEnd: MARKER }}
+                            fitView
+                            fitViewOptions={{ padding: 0.12, minZoom: 0.6, maxZoom: 1 }}
+                            minZoom={0.2}
+                            // Mention « React Flow » masquée (demande PO 2026-12-04 ; xyflow est sous licence MIT)
+                            proOptions={{ hideAttribution: true }}
+                            className={cn(placing && '[&_.react-flow__pane]:cursor-crosshair')}
+                        >
+                            <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+                            <Controls position="bottom-left" showInteractive={false} />
+                            <MiniMap position="bottom-right" pannable zoomable nodeColor={minimapColor} style={{ width: 170, height: 110 }} />
 
-                        {/* Barre d'outils verticale : un outil = un nœud à placer */}
-                        <Panel position="top-left">
-                            <div role="toolbar" aria-label="Outils" aria-orientation="vertical" className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-1 shadow-md">
-                                {TOOLS.map((tool) => (
-                                    <Tooltip key={tool.type} content={`Placer : ${tool.label}`} shortcut={tool.key} side="right">
-                                        <button
-                                            type="button"
-                                            aria-label={tool.label}
-                                            aria-pressed={placing?.type === tool.type}
-                                            onClick={() => setPlacing(placing?.type === tool.type ? null : { type: tool.type })}
-                                            className="grid size-8 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
-                                        >
-                                            <Icon name={tool.icon} size={16} />
-                                        </button>
-                                    </Tooltip>
-                                ))}
-                            </div>
-                        </Panel>
+                            {/* Barre d'outils verticale : un outil = un nœud à placer */}
+                            <Panel position="top-left">
+                                <div role="toolbar" aria-label="Outils" aria-orientation="vertical" className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-1 shadow-md">
+                                    {TOOLS.map((tool) => (
+                                        <Tooltip key={tool.type} content={`Placer : ${tool.label}`} shortcut={tool.key} side="right">
+                                            <button
+                                                type="button"
+                                                aria-label={tool.label}
+                                                aria-pressed={placing?.type === tool.type}
+                                                onClick={() => setPlacing(placing?.type === tool.type ? null : { type: tool.type })}
+                                                className="grid size-8 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-hover hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-text"
+                                            >
+                                                <Icon name={tool.icon} size={16} />
+                                            </button>
+                                        </Tooltip>
+                                    ))}
+                                </div>
+                            </Panel>
 
-                        {/* Statistiques + alertes (diagnostics du moteur) */}
-                        <Panel position="top-right">
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    aria-expanded={alertsOpen}
-                                    disabled={diagnostics.length === 0}
-                                    onClick={() => setAlertsOpen((open) => !open)}
-                                    className="inline-flex h-8 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-surface px-3 text-small shadow-md disabled:cursor-default"
-                                >
-                                    <span><strong>{pageCount}</strong> page{pageCount > 1 ? 's' : ''}</span>
-                                    <span><strong>{choiceCount}</strong> choix</span>
-                                    <span className={cn('inline-flex items-center gap-1', diagnostics.length ? 'text-warning' : 'text-success')}>
-                                        <Icon name={diagnostics.length ? 'triangle-alert' : 'circle-check'} size={14} />
-                                        {diagnostics.length === 0 ? 'Aucune alerte' : `${diagnostics.length} alerte${diagnostics.length > 1 ? 's' : ''}`}
-                                    </span>
-                                </button>
-                                {alertsOpen && diagnostics.length > 0 && (
-                                    <ul className="absolute top-full right-0 mt-2 flex w-80 flex-col rounded-lg border border-border bg-surface p-1 shadow-lg">
-                                        {diagnostics.map(({ code, nodeId }) => {
-                                            const node = nodes.find((candidate) => candidate.id === nodeId)
-                                            return (
-                                                <li key={`${code}-${nodeId}`}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => { centerOnNode(nodeId); setAlertsOpen(false) }}
-                                                        className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-left text-small hover:bg-hover"
-                                                    >
-                                                        <Icon name="triangle-alert" size={14} className="mt-0.5 shrink-0 text-warning" />
-                                                        <span>{node && node.type !== 'start' ? `« ${nodeTitle(node)} » : ` : ''}{DIAGNOSTIC_LABELS[code]}</span>
-                                                    </button>
-                                                </li>
-                                            )
-                                        })}
-                                    </ul>
+                            {/* Statistiques + alertes (diagnostics du moteur) */}
+                            <Panel position="top-right">
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        aria-expanded={alertsOpen}
+                                        disabled={diagnostics.length === 0}
+                                        onClick={() => setAlertsOpen((open) => !open)}
+                                        className="inline-flex h-8 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-surface px-3 text-small shadow-md disabled:cursor-default"
+                                    >
+                                        <span><strong>{pageCount}</strong> page{pageCount > 1 ? 's' : ''}</span>
+                                        <span><strong>{choiceCount}</strong> choix</span>
+                                        <span className={cn('inline-flex items-center gap-1', diagnostics.length ? 'text-warning' : 'text-success')}>
+                                            <Icon name={diagnostics.length ? 'triangle-alert' : 'circle-check'} size={14} />
+                                            {diagnostics.length === 0 ? 'Aucune alerte' : `${diagnostics.length} alerte${diagnostics.length > 1 ? 's' : ''}`}
+                                        </span>
+                                    </button>
+                                    {alertsOpen && diagnostics.length > 0 && (
+                                        <ul className="absolute top-full right-0 mt-2 flex w-80 flex-col rounded-lg border border-border bg-surface p-1 shadow-lg">
+                                            {diagnostics.map(({ code, nodeId }) => {
+                                                const node = nodes.find((candidate) => candidate.id === nodeId)
+                                                return (
+                                                    <li key={`${code}-${nodeId}`}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => { centerOnNode(nodeId); setAlertsOpen(false) }}
+                                                            className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2.5 py-2 text-left text-small hover:bg-hover"
+                                                        >
+                                                            <Icon name="triangle-alert" size={14} className="mt-0.5 shrink-0 text-warning" />
+                                                            <span>{node && node.type !== 'start' ? `« ${nodeTitle(node)} » : ` : ''}{DIAGNOSTIC_LABELS[code]}</span>
+                                                        </button>
+                                                    </li>
+                                                )
+                                            })}
+                                        </ul>
+                                    )}
+                                </div>
+                            </Panel>
+                        </ReactFlow>
+
+                        {placing && (
+                            <>
+                                <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-small text-background shadow-md">
+                                    Clique sur le canevas pour placer {PLACING_HINT[placing.type]}
+                                    {placing.from && ' (elle sera reliée)'} · Échap pour annuler
+                                </div>
+                                {ghost && (
+                                    <div
+                                        aria-hidden="true"
+                                        style={{
+                                            left: ghost.x - PLACE_OFFSET.x * flow.getZoom(),
+                                            top: ghost.y - PLACE_OFFSET.y * flow.getZoom(),
+                                            width: 224 * flow.getZoom(),
+                                            height: 96 * flow.getZoom(),
+                                        }}
+                                        className="pointer-events-none absolute z-10 rounded-node border-2 border-dashed border-primary-text bg-primary-soft"
+                                    />
                                 )}
-                            </div>
-                        </Panel>
-                    </ReactFlow>
+                            </>
+                        )}
+                    </div>
 
-                    {placing && (
-                        <>
-                            <div className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-small text-background shadow-md">
-                                Clique sur le canevas pour placer {PLACING_HINT[placing.type]} · Échap pour annuler
-                            </div>
-                            {ghost && (
-                                <div
-                                    aria-hidden="true"
-                                    style={{
-                                        left: ghost.x - PLACE_OFFSET.x * flow.getZoom(),
-                                        top: ghost.y - PLACE_OFFSET.y * flow.getZoom(),
-                                        width: 224 * flow.getZoom(),
-                                        height: 96 * flow.getZoom(),
-                                    }}
-                                    className="pointer-events-none absolute z-10 rounded-node border-2 border-dashed border-primary-text bg-primary-soft"
-                                />
-                            )}
-                        </>
-                    )}
+                    <PanelContext.Provider value={panel}>
+                        <SidePanel selection={selection} tab={tab} onTab={setTab} collapsed={collapsed} onCollapse={setCollapsed} />
+                    </PanelContext.Provider>
                 </div>
             </div>
         </CanvasContext.Provider>

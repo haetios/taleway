@@ -148,3 +148,56 @@ describe("isPublishable", () => {
     }
   })
 })
+
+// Étape « panneau latéral » : `{{nom}}` d'un bloc texte référençant une variable absente (docs/STORY-GRAPH.md, « Diagnostics »).
+describe("diagnose — unknown-variable", () => {
+  /** Début → p1 → e1 ; `pageText` / `endText` remplissent un bloc texte de la page et de la fin. */
+  const withTexts = (pageText: string, endText: string | null, variables: Json[] = []) =>
+    graphOf(
+      [
+        startNode(),
+        pageNode("p1", { blocks: [{ id: "b1", type: "text", text: pageText }] }),
+        endNode("e1", { blocks: endText === null ? [] : [{ id: "b2", type: "text", text: endText }] }),
+      ],
+      [nextEdge("n1", "start", "p1"), choiceEdge("c1", "p1", "e1")],
+      variables,
+    )
+  const unknown = (graph: Json) => codes(graph).filter((c) => c.startsWith("unknown-variable:"))
+
+  it("signale la page dont un bloc texte contient {{x}} sans variable x (publication refusée)", () => {
+    const graph = withTexts("Tu as {{inconnue}}.", null)
+    expect(codes(graph)).toEqual(["unknown-variable:p1"])
+    expect(publishable(graph)).toBe(false)
+  })
+
+  it("signale aussi une fin", () => {
+    expect(unknown(withTexts("Rien.", "Bravo {{inconnue}} !"))).toEqual(["unknown-variable:e1"])
+  })
+
+  it("une variable existante (référencée par son nom) ne déclenche rien", () => {
+    const graph = withTexts("Tu as {{or}}.", "Fin {{ or }}", [variable("v1", "or", "number", 0)])
+    expect(codes(graph)).toEqual([])
+  })
+
+  it("le nom doit correspondre : une autre variable existante ne suffit pas", () => {
+    expect(unknown(withTexts("{{argent}}", null, [variable("v1", "or", "number", 0)]))).toEqual(["unknown-variable:p1"])
+  })
+
+  it("un mot-clé ({{si}}, {{fin}}, {{sinon}}…) n'est pas une variable inconnue", () => {
+    expect(unknown(withTexts("{{si}} {{sinon}} {{fin}} {{et}} {{ou}} {{non}} {{vrai}} {{faux}}", null))).toEqual([])
+  })
+
+  it("texte échappé ou accolade simple : pas une référence", () => {
+    expect(unknown(withTexts("\\{{inconnue}} et {inconnue}", null))).toEqual([])
+  })
+
+  it("une note n'est pas un texte lu par le lecteur : {{x}} y est ignoré", () => {
+    const graph = publishableGraph()
+    ;(graph.nodes as Json[]).push({ ...noteNode("note1"), data: { text: "{{inconnue}}" } })
+    expect(codes(graph)).toEqual([])
+  })
+
+  it("un diagnostic par nœud concerné (page et fin)", () => {
+    expect(unknown(withTexts("{{a}}", "{{b}}"))).toEqual(["unknown-variable:e1", "unknown-variable:p1"])
+  })
+})

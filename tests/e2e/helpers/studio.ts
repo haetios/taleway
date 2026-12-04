@@ -70,7 +70,7 @@ export async function openCanvas(page: Page, slug: string) {
 // --- Gestes ----------------------------------------------------------------------------------------------
 
 /** Point du canevas en fractions de sa boîte (0–1) : évite barre d'outils, badge, zoom et minimap (bords). */
-async function pointIn(page: Page, fx: number, fy: number) {
+export async function pointIn(page: Page, fx: number, fy: number) {
     const box = await canvasOf(page).boundingBox()
     expect(box, "région « Canevas » affichée").not.toBeNull()
     return { x: box!.x + box!.width * fx, y: box!.y + box!.height * fy }

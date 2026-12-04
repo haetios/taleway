@@ -91,8 +91,8 @@ describe("POST /api/profile/email", () => {
   let other: TestUser;
 
   beforeAll(async () => {
-    user = await createTestUser("mailreq");
-    other = await createTestUser("mailtaken");
+    user = await createTestUser("mailreq", { viaEmail: true });
+    other = await createTestUser("mailtaken", { viaEmail: true });
   });
 
   it("401 — sans session", async () => {
@@ -141,7 +141,7 @@ describe("POST /api/profile/email/verify — erreurs", () => {
   let user: TestUser;
 
   beforeAll(async () => {
-    user = await createTestUser("mailverr");
+    user = await createTestUser("mailverr", { viaEmail: true });
   });
 
   it("401 — sans session", async () => {
@@ -188,7 +188,7 @@ describe("Changement d'adresse — nouvelle adresse validée en premier", () => 
   let codes: { currentCode: string; newCode: string };
 
   beforeAll(async () => {
-    user = await createTestUser("mailnewfirst");
+    user = await createTestUser("mailnewfirst", { viaEmail: true });
     newEmail = freshEmail("mailnewfirstdst");
     codes = await requestChange(user, newEmail);
   });
@@ -230,7 +230,7 @@ describe("Changement d'adresse — nouvelle adresse validée en premier", () => 
 
 describe("Changement d'adresse — adresse actuelle validée en premier", () => {
   it("les deux codes dans l'ordre inverse → adresse changée", async () => {
-    const user = await createTestUser("mailcurfirst");
+    const user = await createTestUser("mailcurfirst", { viaEmail: true });
     const newEmail = freshEmail("mailcurfirstdst");
     const { currentCode, newCode } = await requestChange(user, newEmail);
 
@@ -258,7 +258,7 @@ describe("Changement d'adresse — revalidation de la nouvelle adresse refusée"
   let codes: { currentCode: string; newCode: string };
 
   beforeAll(async () => {
-    user = await createTestUser("mailreplaynew");
+    user = await createTestUser("mailreplaynew", { viaEmail: true });
     newEmail = freshEmail("mailreplaynewdst");
     codes = await requestChange(user, newEmail);
   });
@@ -306,7 +306,7 @@ describe("Changement d'adresse — revalidation de l'adresse actuelle refusée",
   let codes: { currentCode: string; newCode: string };
 
   beforeAll(async () => {
-    user = await createTestUser("mailreplaycur");
+    user = await createTestUser("mailreplaycur", { viaEmail: true });
     newEmail = freshEmail("mailreplaycurdst");
     codes = await requestChange(user, newEmail);
   });
@@ -342,7 +342,7 @@ describe("Changement d'adresse — revalidation de l'adresse actuelle refusée",
 
 describe("Changement d'adresse — renvoi des codes", () => {
   it("un nouveau POST /api/profile/email remet emailChangeConfirmed à null et rend les deux codes exigibles", async () => {
-    const user = await createTestUser("mailresend");
+    const user = await createTestUser("mailresend", { viaEmail: true });
     const newEmail = freshEmail("mailresenddst");
     const first = await requestChange(user, newEmail);
 

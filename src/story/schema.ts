@@ -3,6 +3,7 @@ import {
     COMPARISON_OPS, EDGE_ENDPOINTS, EFFECT_OPS, GRAPH_LIMITS as L, NUMERIC_COMPARISON_OPS, NUMERIC_EFFECT_OPS,
     type Comparison, type Effect, type StoryGraph, type VariableType, type VariableValue,
 } from "./format"
+import { TEXT_KEYWORDS } from "./text"
 
 /**
  * Validation d'un graphe v1 (docs/STORY-GRAPH.md, « Intégrité ») : un graphe enregistré est toujours
@@ -24,9 +25,13 @@ const comparison = z.object({ var: id, op: z.enum(COMPARISON_OPS), value })
 const conditions = z.array(z.array(comparison).min(1, 'Empty condition group').max(L.comparisonsPerGroup)).max(L.conditionGroups)
 const effect = z.object({ var: id, op: z.enum(EFFECT_OPS), value })
 
+/** Nom de variable : lettre ou `_`, puis lettres, chiffres, `_` (partagé avec le panneau Variables du studio). */
+export const VARIABLE_NAME_PATTERN = new RegExp(`^[\\p{L}_][\\p{L}\\p{N}_]{0,${L.variableNameLength - 1}}$`, 'u')
+
 const variable = z.object({
     id,
-    name: z.string().regex(new RegExp(`^[\\p{L}_][\\p{L}\\p{N}_]{0,${L.variableNameLength - 1}}$`, 'u'), 'Invalid variable name'),
+    name: z.string().regex(VARIABLE_NAME_PATTERN, 'Invalid variable name')
+        .refine((name) => !(TEXT_KEYWORDS as readonly string[]).includes(name), 'Reserved variable name'),
     type: z.enum(['number', 'boolean', 'text']),
     initial: value,
     visible: z.boolean(),

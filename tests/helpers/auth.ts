@@ -5,6 +5,7 @@
  */
 
 import { getOtpCode } from "./mailpit";
+import { createUserOtp } from "./otp";
 
 const BASE_URL = process.env.TEST_BASE_URL ?? "http://localhost:3000";
 
@@ -40,10 +41,13 @@ export interface TestUser {
 }
 
 /**
- * Crée un utilisateur complet : OTP → verify → profile.
+ * Crée un utilisateur complet : code OTP → verify → profile.
+ * Par défaut le code vient de l'API admin (aucun e-mail envoyé) ; `viaEmail: true` suit le VRAI parcours
+ * (`POST /api/auth` + Mailpit), à réserver aux tests du parcours e-mail : un compte créé par l'API admin porte
+ * un `recovery_sent_at` qui déclenche la limite GoTrue (1 s) sur une demande de code immédiate.
  * Identifiants uniques par appel (Date.now) → rejouable sans db:reset.
  */
-export async function createTestUser(prefix = "test"): Promise<TestUser> {
+export async function createTestUser(prefix = "test", { viaEmail = false }: { viaEmail?: boolean } = {}): Promise<TestUser> {
   const runId = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const email = `${prefix}-${runId}@taleway.dev`;
   const username = `${prefix}_${runId}`;
@@ -51,8 +55,13 @@ export async function createTestUser(prefix = "test"): Promise<TestUser> {
   // Pas de clearMailpit() ici : il effacerait les OTP en vol des autres
   // fichiers de test tournant en parallèle (emails uniques → inutile de vider).
 
-  await post("/api/auth", { email });
-  const code = await getOtpCode(email);
+  let code: string;
+  if (viaEmail) {
+    await post("/api/auth", { email });
+    code = await getOtpCode(email);
+  } else {
+    code = await createUserOtp(email);
+  }
   const { res: verifyRes } = await post("/api/auth/verify", { email, token: code });
   if (verifyRes.status !== 200) {
     throw new Error(`verify échoué (${verifyRes.status}) pour ${email}`);

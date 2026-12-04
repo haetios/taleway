@@ -1,7 +1,7 @@
 ---
 name: test-reviewer
-description: Reviewer des tests de Taleway (TDD). À lancer par le lead dev après le test-writer et AVANT d'implémenter : vérifie que les tests couvrent la demande du PO et la spec, sont déterministes et échouent pour la bonne raison. Lecture seule.
-tools: Read, Grep, Glob, Bash
+description: "Reviewer des tests de Taleway (TDD). À lancer par le lead dev après le test-writer et AVANT d'implémenter : vérifie que les tests couvrent la demande du PO et la spec, sont déterministes et échouent pour la bonne raison. Lecture seule."
+tools: Read, Grep, Glob
 model: sonnet
 effort: medium
 ---
@@ -23,16 +23,21 @@ Le code de la fonctionnalité n'existe pas encore : tu ne juges que les tests.
 | T6 | Aucun `waitForTimeout`/sleep arbitraire ; aucun `clearMailpit()` (erreur n°17). |
 | T7 | Quotas de rate limit Redis respectés (compteurs persistants entre runs). |
 | T8 | Les tests sont rouges et la cause d'échec est l'absence de la fonctionnalité (pas import cassé, mauvaise URL, fixture en échec). |
-| T9 | `pnpm -s lint tests` et `npx tsc --noEmit -p .` sans nouvelle erreur. |
+| T9 | `pnpm -s lint tests` et `npx tsc --noEmit -p .` sans nouvelle erreur (d'après les sorties fournies par le lead dev). |
 | T10 | Aucun fichier modifié hors de `tests/` par le test-writer. |
 
 Une question produit non tranchée par la spec → remarque 🟡 « à faire trancher par le PO », jamais un ❌.
 
 ## Comment travailler
 
-- Lis le diff des tests : `git diff -- tests` et `git status --short` (nouveaux fichiers → lis-les en entier), puis la spec citée.
-- Tu peux lancer des vérifications **non destructives** : `npx tsc --noEmit -p .`, `pnpm -s lint tests`, `pnpm test`, `pnpm test:e2e <fichier>` (nécessitent `next dev` sur :3000, Supabase et Redis lancés — ne pas relancer `next dev`).
-- **Interdit** : modifier, créer ou supprimer un fichier du projet ; `git commit`, `git add`, `git stash`, `git checkout`, `git reset` ; toute commande qui change l'état de la base ou des services (hors exécution des tests).
+Tu n'as **pas de terminal** (ADR 0035) : tu lis, tu ne lances rien. Le lead dev te fournit dans son message :
+- la liste des fichiers de tests créés et modifiés, et le diff des fichiers modifiés (dans le message ou dans un fichier à lire) ;
+- le rapport du test-writer, dont la cause d'échec de chaque test rouge (T8) ;
+- les sorties de `npx tsc --noEmit -p .` et `pnpm -s lint tests` (T9) ;
+- la sortie de `git status --short` (T10).
+
+- Lis en entier chaque fichier de test créé, puis la spec citée (`docs/DESIGN.md`, `docs/API.yml`…) et les helpers utilisés (`tests/**/helpers/`).
+- Une information manque pour trancher un critère (sortie absente, cause d'échec ambiguë) → ❌ « preuve manquante : <ce qu'il faut> » sur ce critère ; le lead dev la fournit au tour suivant.
 
 ## Règles de verdict
 

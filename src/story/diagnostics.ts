@@ -1,11 +1,15 @@
 import type { StoryGraph } from "./format"
+import { textVariables } from "./text"
 
 /**
  * Diagnostics d'un graphe bien formé (docs/STORY-GRAPH.md, « Diagnostics ») : ce qui manque pour que
  * l'histoire soit lisible de bout en bout. Affichés dans le studio ; bloquants pour la publication
  * (décision PO 2026-12-04). Le graphe doit avoir passé `storyGraphSchema`.
  */
-export type DiagnosticCode = 'start-not-connected' | 'page-without-exit' | 'router-without-default' | 'unreachable-node'
+export type DiagnosticCode =
+    | 'start-not-connected' | 'page-without-exit' | 'router-without-default' | 'unreachable-node'
+    /** Un bloc texte d'une page ou d'une fin contient `{{nom}}` sans variable de ce nom */
+    | 'unknown-variable'
 export type Diagnostic = { code: DiagnosticCode, nodeId: string }
 
 /** Ids des nœuds atteignables depuis le Début, en suivant toutes les arêtes (conditions ignorées). */
@@ -37,6 +41,7 @@ export function diagnose(graph: StoryGraph): Diagnostic[] {
     const reached = reachableFromStart(graph)
     // Sources des arêtes, indexées une fois (graphe jusqu'à 2 000 nœuds × 6 000 arêtes)
     const withExit = new Set(graph.edges.filter((edge) => edge.type !== 'route').map((edge) => edge.source))
+    const names = new Set(graph.variables.map((variable) => variable.name))
     const withDefault = new Set(graph.edges.filter((edge) => edge.type === 'route' && edge.data.default).map((edge) => edge.source))
 
     for (const node of graph.nodes) {
@@ -46,6 +51,10 @@ export function diagnose(graph: StoryGraph): Diagnostic[] {
         // Le Début est la racine ; une note n'est jamais reliée
         if (node.type !== 'start' && node.type !== 'note' && !reached.has(node.id)) {
             diagnostics.push({ code: 'unreachable-node', nodeId: node.id })
+        }
+        if ((node.type === 'page' || node.type === 'end')
+            && node.data.blocks.some((block) => block.type === 'text' && textVariables(block.text).some((name) => !names.has(name)))) {
+            diagnostics.push({ code: 'unknown-variable', nodeId: node.id })
         }
     }
     return diagnostics

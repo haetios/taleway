@@ -27,7 +27,7 @@ StoryGraph = { version: 1, variables: Variable[], nodes: StoryNode[], edges: Sto
 | Élément | Forme | Règles |
 |---|---|---|
 | Id (nœud, arête, variable, bloc) | `string` | 1–64 caractères `[A-Za-z0-9_-]` |
-| `Variable` | `{ id, name, type, initial, visible }` | `type` : `number` \| `boolean` \| `text` ; `name` : lettre ou `_` puis lettres, chiffres, `_` (1–40) ; `initial` du type de la variable ; `visible` = affichée au lecteur |
+| `Variable` | `{ id, name, type, initial, visible }` | `type` : `number` \| `boolean` \| `text` ; `name` : lettre ou `_` puis lettres, chiffres, `_` (1–40), pas un mot-clé du texte (`si`, `sinon`, `fin`, `et`, `ou`, `non`, `vrai`, `faux`) ; `initial` du type de la variable ; `visible` = affichée au lecteur |
 | Valeur | `number` \| `boolean` \| `string` | nombre fini ; texte ≤ 500 caractères |
 | `Comparison` | `{ var, op, value }` | `op` : `==` `!=` (tous types), `>=` `<=` `>` `<` (nombres seulement) |
 | `Conditions` | `Comparison[][]` | OU de groupes ET : `[[a, b], [c]]` = (a ET b) OU c ; `[]` = toujours vrai ; groupe vide interdit |
@@ -92,11 +92,12 @@ Un graphe enregistré est toujours **bien formé** ; il peut être incomplet (br
 | `page-without-exit` | page | page sans aucun choix sortant |
 | `router-without-default` | aiguillage | aiguillage sans sortie « sinon » |
 | `unreachable-node` | page / fin / aiguillage | inatteignable depuis le Début (arêtes suivies sans tenir compte des conditions) |
+| `unknown-variable` | page / fin | un bloc de texte contient `{{nom}}` sans variable de ce nom |
 
 Les notes et le Début ne sont jamais « inatteignables ». Un graphe enregistré illisible (ancien `{}`) n'est pas
 publiable.
 
-## Texte : variables et conditions (décision PO 2026-12-04 — à implémenter avec le panneau latéral et le lecteur)
+## Texte : variables et conditions (décision PO 2026-12-04 — `{{nom}}` : étape panneau latéral ; `{{si}}` : étape suivante)
 
 Dans un bloc de texte, tout ce qui est entre doubles accolades est de la logique ; une accolade simple reste du
 texte (`\{{` pour écrire `{{` littéralement).

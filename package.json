@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:fresh": "tsx scripts/dev-fresh.ts",
     "build": "next build",
     "start": "next start",
 

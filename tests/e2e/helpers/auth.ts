@@ -5,7 +5,7 @@
  */
 
 import { expect, type APIRequestContext, type Page } from "@playwright/test"
-import { getOtpCode } from "../../helpers/mailpit"
+import { createUserOtp } from "../../helpers/otp"
 
 export interface E2EUser {
     email: string
@@ -19,7 +19,7 @@ export function runId(): string {
 }
 
 /**
- * Ouvre une session : OTP → verify → (profil si `withProfile`).
+ * Ouvre une session : code OTP (API admin) → verify → (profil si `withProfile`).
  * `withProfile: false` = utilisateur authentifié sans fiche profiles (état « Choisir mon pseudo »).
  */
 export async function login(page: Page, options: { withProfile?: boolean } = {}): Promise<E2EUser> {
@@ -39,10 +39,8 @@ export async function loginWith(
     // pseudo : lettres/chiffres/_ , 3+ caractères
     const username = `e2e_${id}`
 
-    const otp = await request.post("/api/auth", { data: { email } })
-    expect(otp.ok(), `POST /api/auth → ${otp.status()}`).toBeTruthy()
-
-    const token = await getOtpCode(email)
+    // Code généré par l'API admin de Supabase : aucun e-mail envoyé (le parcours e-mail réel a ses propres tests).
+    const token = await createUserOtp(email)
     const verify = await request.post("/api/auth/verify", { data: { email, token } })
     expect(verify.status(), `POST /api/auth/verify pour ${email}`).toBe(200)
 

@@ -173,7 +173,8 @@ Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, s�
 - **Nœuds** (carte 224 px, début/fin 190 px) : en-tête teinté de la couleur du type (10 %) avec type + numéro, titre 14 px 600, extrait sur 2 lignes, pied (nombre de blocs, de choix ou type de fin). Sélection : bordure `primary-text` + halo 3 px. Poignées 10 px à gauche (entrée) et à droite (sortie) ; pas d'entrée sur « début », pas de sortie sur « fin ».
 - **Choix (arêtes)** : libellé en pastille HTML cliquable au milieu de l'arête. Choix conditionnel = trait en pointillés (6 5) + cadenas `warning` ; choix avec effet = éclair `accent`.
 - **Barre d'outils** verticale en haut à gauche avec info-bulles et raccourcis : Page `P`, Fin `F`, Aiguillage `A`, Note `N` | Rechercher `Ctrl K`.
-- **Un seul outil** (décision PO 2026-12-03) : glisser = déplacer le canevas, `Maj` + glisser = sélection par zone, `Maj` + clic = sélection multiple, molette = zoom. Pas d'outils « Sélection » / « Déplacer » séparés.
+- **Souris** (décision PO 2026-12-04, remplace celle du 2026-12-03) : clic gauche = sélection (`Maj` + clic = sélection multiple) ; clic gauche glissé dans le vide = sélection par zone ; clic molette glissé **ou** `Espace` + glisser = déplacer le canevas (trackpad) ; molette = zoom ; double-clic sur un nœud ou un lien = ouvre le panneau s'il est réduit et met le focus sur son premier champ (pas de zoom au double-clic). Pas d'outils « Sélection » / « Déplacer » séparés.
+- **Clic droit = menu contextuel** (`menu`, décision PO 2026-12-04) : sur le canevas « Nouvelle page ici », « Nouvelle fin ici », « Nouvel aiguillage ici », « Nouvelle note ici » (posé à l'endroit du clic) ; sur un nœud ou un lien « Ouvrir dans le panneau », « Supprimer » (rien à supprimer pour le Début). `Échap` ou clic ailleurs ferme le menu. Dupliquer / copier-coller : plus tard.
 - **Placement des nouveaux nœuds** (décision PO 2026-12-03) : l'auteur choisit l'emplacement. Bouton ou raccourci → aperçu en pointillés qui suit le curseur, clic sur le canevas pour poser, `Échap` pour annuler. « Nouvelle page » depuis le panneau d'une page : même placement, puis relié par un nouveau choix. Un lien lâché dans le vide crée la page à cet endroit.
 - Zoom en bas à gauche, minimap en bas à droite (170×110, nœuds colorés par type), badge de stats en haut à droite (pages, choix, alertes « page sans issue »).
 - **Panneau latéral droit** (400 px) avec **rail d'icônes** (48 px, info-bulles, indicateur actif de 3 px) : Page, Choix, Variables, Déclencheurs | Sons, Apparence | Réduire le panneau, Réglages de l'histoire.
@@ -213,6 +214,47 @@ conditions) s'éditera dans le panneau à l'étape suivante.
 - Alertes : les diagnostics du moteur (icône sur le nœud concerné + compteur dans le badge de stats).
 - Écran de moins de 1024 px : « Le studio s'utilise sur un écran plus large. » + lien « Mes histoires ».
 
+#### Étape « panneau latéral » (décisions PO 2026-12-04)
+Périmètre : panneau « Élément » + onglet « Variables » + `{{nom}}` vérifié. Plus tard, dans l'ordre : `{{si}}`,
+médias (images et sons **téléversés**, Supabase Storage), déclencheurs (**règles globales** « QUAND une condition
+devient vraie, ALORS aller à un nœud / modifier une variable »), réglages de l'histoire, « Tester d'ici ».
+- Panneau à droite du canevas (400 px de contenu, `complementary` « Panneau ») + rail à sa gauche (`navigation` « Panneaux ») : « Réduire le panneau » / « Ouvrir le panneau » **en haut** (décision PO 2026-12-04), puis « Élément »,
+  « Variables », puis « Réduire le panneau » / « Ouvrir le panneau » (`aria-pressed` sur l'onglet actif).
+- Élément = la sélection du canevas (un nœud ou un lien ; sinon aide « Sélectionne un élément »). Titre du panneau
+  (H2) = titre de l'élément ; pied : « Supprimer la page / la fin / l'aiguillage / la note / le choix / la sortie »
+  (rien pour le Début).
+  - *Début* : « Première page » (liste des pages, fins, aiguillages).
+  - *Page* : « Titre », interrupteur « Afficher le titre au lecteur », « Contenu » (paragraphes « Paragraphe 1 »,
+    « Paragraphe 2 »… avec Monter / Descendre / « Supprimer le paragraphe » ; « Ajouter un paragraphe » ; Image et Son
+    désactivés « bientôt »), liste « Choix (N) » (libellé, cible, badges ; clic = sélectionne le choix ; Monter /
+    Descendre = ordre d'affichage) + « Ajouter un choix » → « Le choix mène à » (nœuds existants ou « Nouvelle page »
+    à placer sur le canevas, reliée ensuite).
+  - *Fin* : « Titre », « Type de fin » (Victoire / Défaite / Neutre / Secrète), « Contenu ».
+  - *Aiguillage* : « Titre », liste « Sorties (N) » (ordre d'évaluation, « sinon » toujours en dernier) + « Ajouter une
+    sortie ».
+  - *Note* : « Texte ».
+  - *Choix* : retour vers sa page, « Texte du choix » (focus à la création depuis le panneau), « Mène à »,
+    « Conditions d'affichage » (« Ajouter une condition », groupes « Toutes ces conditions » reliés par « Ou… »,
+    « Et… », champs « Variable » / « Opérateur » / « Valeur », « Retirer la condition ») + « Si la condition n'est pas
+    remplie » (Verrouillé / Masqué), « Quand le lecteur choisit » (« Ajouter un effet », « Retirer l'effet »),
+    interrupteur « Choix unique ».
+  - *Sortie d'aiguillage* : retour, « Mène à », interrupteur « Sortie « sinon » » (un seul par aiguillage ; l'activer
+    le retire des autres et efface les conditions), « Prise si » (conditions).
+- *Variables* : « Variables (N) », « Ajouter une variable » (`variable1`, nombre, 0, cachée) ; par variable : « Nom »,
+  « Type » (Nombre / Oui-non / Texte), « Valeur initiale », « Visible par le lecteur », « Supprimer la variable ».
+  Erreurs sous le nom : « Nom déjà utilisé », « Lettres, chiffres et _ (commence par une lettre) », « Mot réservé ».
+  Variable utilisée (condition, effet ou texte) : suppression et changement de type désactivés. Renommer réécrit les
+  `{{ancien}}` des textes.
+- `{{nom}}` d'une variable inexistante : alerte « Variable inconnue dans le texte » sur le nœud (diagnostic
+  `unknown-variable`).
+- Saisie invalide (nom de variable, longueur) : pas d'envoi au serveur, état « Non enregistré : corrige les erreurs du
+  panneau » ; la sauvegarde reprend dès que c'est corrigé.
+- Annuler / Rétablir couvre le panneau : une frappe continue dans un même champ = une seule étape.
+- Retours du PO (2026-12-04) : rien n'est coupé dans le panneau (boutons à la ligne si besoin) ; toute action de
+  suppression ou de retrait est **rouge** (poubelles, « Retirer la condition / l'effet », pieds « Supprimer … ») ;
+  pas de sous-texte sous « Afficher le titre au lecteur » ; sous-textes sans parenthèses (« Choix unique » :
+  « Disparaît une fois pris. ») ; pastille d'un choix : toutes les icônes (condition, effet, unique) **à gauche** du libellé.
+
 ### Lecteur
 - Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page (sauvegarde automatique), bouton du compagnon, interrupteur « Debug ». **Pas de barre de progression** (décision PO 2026-12-03).
 - **Lecture page par page** ; sauvegarde automatique à chaque page (marque-page : nœud, variables, choix uniques pris).
@@ -234,7 +276,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - [x] Menu déroulant interactif `Dropdown` (clic extérieur, Échap/Tab, flèches) — reste : filtre + action « Créer… » pour le studio
 - [x] Header flottant + Footer (`src/components/layout/`) + menu mobile — reste : notifications (pas d'API)
 - [ ] Carte d'histoire
-- [x] Studio : nœuds, liens, barre d'outils, canevas (`src/components/studio/canvas/`) — reste : panneau + rail
+- [x] Studio : nœuds, liens, barre d'outils, canevas (`src/components/studio/canvas/`), panneau + rail (`src/components/studio/panel/`)
 - [ ] Lecteur + panneau debug
 
 ## 7. Pages prioritaires (ordre du TODO)

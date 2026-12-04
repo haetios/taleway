@@ -5,6 +5,10 @@
  * (pas de compilation à la volée ni de dérive mémoire, CLAUDE.md n°31). Prérequis : Supabase + Redis.
  * Lancé SANS `--env-file` : Next et vitest chargent `.env` eux-mêmes, et son `NODE_ENV="development"`
  * casserait `next build` (« Cannot read properties of null (reading 'useContext') », CLAUDE.md n°34).
+ *
+ * Ciblage (décision PO 2026-12-04, tests plus rapides) : `pnpm test:prod -- tests/e2e/studio.spec.ts -g "panneau"`.
+ * Les arguments `*.spec.ts` et les options (`-g`, `--workers`…) vont à Playwright, les `*.test.ts` à vitest ;
+ * une suite sans fichier ciblé est sautée dès qu'un fichier de l'autre suite est donné.
  */
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process"
@@ -31,6 +35,16 @@ async function waitForServer(server: ChildProcess, timeoutMs = 60_000) {
     throw new Error(`next start ne répond pas sur ${BASE_URL}`)
 }
 
+/** Arguments : fichiers vitest (`.test.ts`), fichiers Playwright (`.spec.ts`), options Playwright (le reste). */
+function parseTargets(args: string[]) {
+    const unit = args.filter((arg) => arg.endsWith('.test.ts'))
+    const e2e = args.filter((arg) => arg.endsWith('.spec.ts'))
+    const options = args.filter((arg) => !arg.endsWith('.test.ts') && !arg.endsWith('.spec.ts') && arg !== '--')
+    return { unit, e2e, options }
+}
+
+const targets = parseTargets(process.argv.slice(2))
+
 async function main() {
     if (run("pnpm", ["exec", "next", "build"]) !== 0) process.exit(1)
 
@@ -38,8 +52,12 @@ async function main() {
     let code = 1
     try {
         await waitForServer(server)
-        const vitest = run("pnpm", ["exec", "vitest", "run"], { TEST_BASE_URL: BASE_URL })
-        const playwright = run("pnpm", ["exec", "playwright", "test"], { E2E_BASE_URL: BASE_URL })
+        const vitest = targets.unit.length > 0 || targets.e2e.length === 0
+            ? run("pnpm", ["exec", "vitest", "run", ...targets.unit], { TEST_BASE_URL: BASE_URL })
+            : 0
+        const playwright = targets.e2e.length > 0 || targets.unit.length === 0
+            ? run("pnpm", ["exec", "playwright", "test", ...targets.e2e, ...targets.options], { E2E_BASE_URL: BASE_URL })
+            : 0
         code = vitest === 0 && playwright === 0 ? 0 : 1
     } catch (error) {
         console.error(error instanceof Error ? error.message : error)

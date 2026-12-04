@@ -106,6 +106,15 @@ describe("storyGraphSchema — règle 1 : forme et limites", () => {
     expect(accepts(graphOf([startNode()], [], [variable("v1", "1or", "number", 0)]))).toBe(false)
   })
 
+  // Un nom réservé serait pris pour une instruction dans le texte ({{si …}}, {{fin}}…).
+  it.each(["si", "sinon", "fin", "et", "ou", "non", "vrai", "faux"])("refuse le nom de variable réservé « %s »", (name) => {
+    expect(accepts(graphOf([startNode()], [], [variable("v1", name, "number", 0)]))).toBe(false)
+  })
+
+  it("accepte un nom qui contient seulement un mot réservé (finale, si_non)", () => {
+    expect(accepts(graphOf([startNode()], [], [variable("v1", "finale", "number", 0), variable("v2", "si_non", "number", 0)]))).toBe(true)
+  })
+
   it(`refuse plus de ${MAX_NODES} nœuds (limite anti-abus)`, () => {
     const notes = Array.from({ length: MAX_NODES }, (_, i) => noteNode(`note${i}`))
     expect(accepts(graphOf([startNode(), ...notes]))).toBe(false)
