@@ -161,11 +161,14 @@ Gabarit commun (`src/components/legal/LegalPage.tsx`) : fil d'Ariane, H1 (« Men
 URL inconnue : statut 404, header et footer du site, H1 « Page introuvable », « Cette page n'existe pas ou a été déplacée. », bouton « Explorer les histoires » → `/` (`src/app/not-found.tsx`).
 
 ### Pages à venir — « Bientôt » (décidé par le PO le 2026-12-03)
-`/read/{slug}` en attendant sa construction : H1 « Lecteur », « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`. (`/studio` et `/studio/{slug}` : construits, voir « Studio ».)
-- Lecteur : « La lecture des histoires arrive bientôt. »
+Plus aucune : le studio (2026-12-04) puis le lecteur (2026-12-04, voir « Lecteur ») les ont quittées. Modèle à
+reprendre pour une future section : H1, « Bientôt disponible. » + une phrase, bouton « Explorer les histoires » → `/`.
 
 ### Connexion / inscription
 Carte 440 px : OAuth (Google, Discord) en boutons secondaires pleine largeur, séparateur « ou par e-mail », champ e-mail + « Recevoir mon code ». Sous le formulaire : « En continuant, tu acceptes les CGU et la politique de confidentialité. » (liens `/terms` et `/privacy`). Étape 2 : « Changer d'e-mail », OTP 6 cases, délai d'expiration, renvoi du code avec compte à rebours.
+**Retour après connexion** (décision PO 2026-12-04, ADR 0041) : tous les liens « Se connecter » / « Choisir mon pseudo »
+mènent à `/auth?next={page courante}` (sauf depuis `/` et `/auth`) ; après connexion, création du pseudo ou OAuth, on
+revient à cette page (sinon l'accueil). `next` hors du site, `/auth` ou `/api/…` : ignoré.
 
 ### Studio (éditeur de graphe « Atelier », xyflow v13)
 - **Barre supérieure** (52 px) : retour « Mes histoires », titre + état de sauvegarde (« Enregistré il y a 12 s · Brouillon »), annuler / rétablir, « Tester » (secondaire), « Publier » (primaire).
@@ -294,11 +297,37 @@ Images et sons **téléversés** (Supabase Storage, espace public à noms aléat
     « Continue sur les pages suivantes. »), interrupteur « Boucle », « Changer le son ». Défaut : Effet, sans boucle.
   - *Arrêter l'ambiance* : « Coupe l'ambiance en arrivant sur cette page. ».
 - Alerte du nœud « Image sans texte alternatif » (`image-without-alt`, bloque la publication).
-- Lecteur (à venir, ADR 0023) : Effet = joue sur la page, coupé en la quittant ; Ambiance = continue sur les pages
+- Lecteur (construit, ADR 0040 ; bouton « Couper le son » dans sa barre) : Effet = joue sur la page, coupé en la quittant ; Ambiance = continue sur les pages
   suivantes, une seule à la fois, remplacée en fondu par la suivante ; « Arrêter l'ambiance » = fondu vers le
   silence ; une fin coupe l'ambiance à la sortie de l'histoire.
 
 ### Lecteur
+**Construit** (`/read/{slug}`, décisions PO 2026-12-04, ADR 0040) — sans compagnon, debug ni « Fins découvertes » :
+- Pleine fenêtre (sans header ni footer du site), onglet « {titre} — Taleway ». Histoire inconnue ou non publiée
+  (brouillon compris, même pour son auteur) → 404 « Page introuvable ».
+- **Moteur côté serveur** (`POST /api/read/{slug}`) : la page ne reçoit que la page courante, jamais le graphe.
+- **Lecture sans compte** permise : progression gardée dans le navigateur (état chiffré) ; à la place de l'état de
+  sauvegarde, la barre affiche « Progression gardée sur cet appareil · Se connecter » (→ `/auth`), même phrase sous
+  « Commencer ». À la connexion, cette progression devient le marque-page du compte s'il n'en a pas sur l'histoire.
+  Connecté : « Sauvegardé » dans la barre.
+- **Reprise directe** : avec un marque-page (ou une progression dans ce navigateur), la page s'ouvre directement ;
+  sinon écran de titre (couverture ou visuel de secours, H1 titre, résumé, « Commencer »).
+- Barre : « Retour » → `/`, titre de l'histoire + sous-titre (titre de la page si l'auteur l'affiche, titre de la
+  fin), variables visibles en badges (« courage 2 », « clé oui »), « Taille du texte » (3 boutons A, moyenne par
+  défaut, mémorisée sur l'appareil), « Couper le son » / « Activer le son » (`aria-pressed` = son coupé, mémorisé).
+- Page : H2 seulement si l'auteur affiche le titre ; texte calculé ; images ; liste « Choix » numérotée 1–9 (touches
+  1–9 ; un choix verrouillé garde son numéro, désactivé, cadenas, « Nécessite courage ≥ 5 »). Choisir → page suivante,
+  vue remontée en haut, marque-page sauvegardé.
+- Fin : badge « Fin · Victoire / Défaite / Neutre / Secrète », H2 titre de la fin, blocs, « Recommencer » (retour au
+  début, marque-page remis au début) et « Autres histoires » → `/`.
+- Choix qui ne passe pas (connexion perdue) : toast « Connexion perdue, réessaie. », la page reste affichée. Pas de
+  lecture hors ligne (plus tard : romans téléchargés, premium).
+- Refus du serveur (ADR 0041) : passage bloqué (aiguillage sans issue) → toast « Ce passage est bloqué : l'auteur doit
+  corriger son histoire. », la page reste ; choix devenu indisponible (lecture avancée ailleurs) → page remise à jour +
+  toast « Ce choix n'est plus disponible. ».
+- « Se connecter » de l'invitation ramène à l'histoire après connexion (`?next=`).
+
+Spec d'origine (lab) :
 - Barre : retour, titre + page courante, variables visibles en badges, taille du texte, marque-page (sauvegarde automatique), bouton du compagnon, interrupteur « Debug ». **Pas de barre de progression** (décision PO 2026-12-03).
 - **Lecture page par page** ; sauvegarde automatique à chaque page (marque-page : nœud, variables, choix uniques pris).
 - Colonne de 660 px, texte `font-serif` `text-reading`, lettrine en option. **Titre de page** (H2, et sous-titre de la barre) seulement si l'auteur l'active pour cette page (« Afficher le titre au lecteur », désactivé par défaut — décision PO 2026-12-03) : sinon le titre n'est qu'un repère dans le studio. Pas de numéro de page.
@@ -320,7 +349,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - [x] Header flottant + Footer (`src/components/layout/`) + menu mobile — reste : notifications (pas d'API)
 - [ ] Carte d'histoire
 - [x] Studio : nœuds, liens, barre d'outils, canevas (`src/components/studio/canvas/`), panneau + rail (`src/components/studio/panel/`)
-- [ ] Lecteur + panneau debug
+- [x] Lecteur (`src/components/reader/`) — reste : panneau debug
 
 ## 7. Pages prioritaires (ordre du TODO)
 
@@ -329,7 +358,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 3. ~~Profil & paramètres~~ — fait (`/settings`, page auteur `/@pseudo`)
    - ~~Bibliothèque~~ — fait (`/library`) ; pages légales (`/legal`, `/privacy`, `/terms`)
 4. Studio (xyflow + panneau)
-5. Lecteur de romans + mode debug
+5. ~~Lecteur de romans~~ — fait (`/read/{slug}`) ; reste le mode debug
 
 ## 8. À trancher
 

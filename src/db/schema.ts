@@ -55,8 +55,12 @@ export const bookmarks = pgTable("bookmarks", {
     id: serial().primaryKey(),
     profileId: uuid('profile_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
     storyId: integer('story_id').notNull().references(() => stories.id, { onDelete: 'cascade' }),
+    /** Page ou fin affichée (jamais un Début ni un aiguillage) */
     nodeId: text('node_id').notNull(),
+    /** Valeurs des variables par id */
     variables: json(),
+    /** Choix uniques (`once`) déjà pris : ids d'arêtes */
+    taken: text().array().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date())
   },

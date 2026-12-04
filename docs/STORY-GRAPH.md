@@ -11,7 +11,9 @@ src/story/
   create.ts        createStoryGraph() : graphe d'une nouvelle histoire (Début seul)
   diagnostics.ts   diagnose(graph) / isPublishable(graph) : alertes bloquantes pour la publication
   media.ts         mediaUsage(graph) (blocs par média) / removeMedia(graph, mediaId) : médias des blocs
-  (à venir)        engine.ts (moteur de lecture), twine/ (import Twine, voir plus bas)
+  engine.ts        startReading / choicesFor / choose / resumeReading : moteur de lecture (voir « Lecture »)
+  text.ts          {{nom}} / {{si}} : coloration, erreurs, renderText (texte vu par le lecteur)
+  (à venir)        twine/ (import Twine, voir plus bas)
 ```
 
 ## Format
@@ -130,7 +132,7 @@ Tu as {{si or >= 5}}beaucoup{{sinon si or > 0}}un peu{{sinon}}pas{{fin}} d'or.
   variable` seulement sur une variable oui-non. Un écart est une `text-syntax-error`.
 - Module `@/story/text` : `tokenizeText` (morceaux pour la coloration), `checkText` (erreurs avec position et
   message en français), `textVariables` et `renameInText` (couvrent aussi les conditions). L'évaluation (rendu au
-  lecteur) viendra avec le lecteur.
+  lecteur) : `renderText(text, variables, valeurs)` (voir « Lecture »).
 - Messages d'erreur (affichés sous le paragraphe) : « {{si}} sans {{fin}} », « {{sinon}} sans {{si}} »,
   « {{sinon si}} sans {{si}} », « {{fin}} sans {{si}} », « {{sinon si}} après {{sinon}} », « {{sinon}} en double »,
   « {{ sans }} », « Expression vide », « Condition manquante », « Condition illisible », « Expression illisible »,
@@ -141,6 +143,25 @@ Tu as {{si or >= 5}}beaucoup{{sinon si or > 0}}un peu{{sinon}}pas{{fin}} d'or.
   vérification de type. Position d'une erreur = l'expression `{{…}}` entière (« {{ sans }} » : les deux accolades) ;
   si imbriqué non fermé : erreur sur le `si` extérieur.
 - Chaque bloc de texte est vérifié seul : un `{{si}}` ne se ferme pas dans un autre bloc.
+
+## Lecture (moteur, ADR 0023 et 0040)
+
+Le moteur tourne **côté serveur** (`POST /api/read/{slug}`) : le lecteur ne reçoit que la page courante.
+
+- État de lecture = marque-page : `{ nodeId, variables, taken }` — page ou fin affichée (Début et aiguillages sont
+  toujours traversés), valeurs par id de variable, ids des choix uniques (`once`) déjà pris.
+- `startReading(graph)` : valeurs initiales, Début → … → première page ou fin ; `null` si impossible (Début sans
+  suite, aiguillage sans route vraie ni « sinon », boucle d'aiguillages : garde-fou de 50 sauts).
+- Aiguillage : première sortie non « sinon » (par `order`) dont la condition est vraie, sinon la sortie « sinon ».
+- `choicesFor(graph, état)` : choix de la page par `order` ; condition fausse + `whenUnmet: 'hidden'` → absent ;
+  `'locked'` → verrouillé avec la condition lisible (`describeConditions`) ; unique déjà pris → absent.
+- `choose(graph, état, id)` : `null` si le choix n'est pas disponible ou ne mène nulle part ; sinon effets dans
+  l'ordre (`=`, `+=`, `-=`), aiguillages évalués avec les valeurs **après** effets, `taken` complété si `once`.
+- `resumeReading(graph, sauvegarde)` : reprise sur un graphe modifié depuis — `null` si la forme est invalide ou le
+  nœud n'est plus une page / fin ; variable disparue retirée, nouvelle ou de mauvais type → valeur initiale ; choix
+  uniques inconnus retirés.
+- `renderText` : `{{nom}}` → valeur (booléen « oui » / « non ») ; `{{si}}` évalués, seule la branche retenue reste ;
+  `\{{` → `{{`. Bloc en erreur (impossible une fois publié) → toutes ses expressions retirées.
 
 ## Import Twine (à venir — architecture prévue)
 

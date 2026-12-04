@@ -1,3 +1,4 @@
+import { authHref } from "@/lib/auth-next"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Suspense } from "react"
@@ -36,7 +37,7 @@ async function Studio() {
                 <Title />
                 <div className="mt-8 flex flex-col items-center gap-4 rounded-lg border border-dashed border-border-strong px-6 py-16 text-center">
                     <p className="text-muted">Connecte-toi pour écrire tes histoires.</p>
-                    <Button icon="arrow-right" href="/auth">Se connecter</Button>
+                    <Button icon="arrow-right" href={authHref('/studio')}>Se connecter</Button>
                 </div>
             </>
         )

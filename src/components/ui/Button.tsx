@@ -27,7 +27,7 @@ const PADDING: Record<ButtonSize, string> = { sm: 'px-3', md: 'px-4', lg: 'px-5.
 
 const SQUARE: Record<ButtonSize, string> = { sm: 'w-control-sm', md: 'w-control', lg: 'w-control-lg' }
 
-type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
     variant?: ButtonVariant
     size?: ButtonSize
     /** Icône avant le libellé (seule = bouton icône carré : fournir `aria-label`) */

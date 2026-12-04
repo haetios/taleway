@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { getAuthorByUsername } from "@/services/author-profile"
+import { isReadable } from "@/services/reading"
 
 /**
+ * Lecteur `/read/{slug}` : histoire inconnue ou non publiée → 404 réel (même principe que ci-dessous).
  * Pages auteur `/@pseudo` → `/author/[username]` (un dossier `@x` est un slot parallèle dans Next) ;
  * `/author/{pseudo}` en accès direct → redirection vers `/@pseudo` (404 réel pour un pseudo inconnu).
  * L'existence du pseudo est vérifiée ICI, avant le rendu : avec Cache Components, un `notFound()`
@@ -9,6 +11,15 @@ import { getAuthorByUsername } from "@/services/author-profile"
  * réécriture vers une page qui appelle `notFound()` au prérendu, donc un vrai statut 404.
  */
 export async function proxy(request: NextRequest) {
+    // Lecteur : histoire inconnue ou non publiée → vrai 404 (ADR 0040)
+    if (request.nextUrl.pathname.startsWith('/read/')) {
+        const slug = decodeSegment(request.nextUrl.pathname.slice('/read/'.length))
+        if (slug !== null && await isReadable(slug)) return NextResponse.next()
+        const url = request.nextUrl.clone()
+        url.pathname = '/read/histoire-introuvable'
+        return NextResponse.rewrite(url)
+    }
+
     // Adresse technique /author/{pseudo} → adresse publique (redirection permanente), qui passe ensuite ici
     if (request.nextUrl.pathname.startsWith('/author/')) {
         const url = request.nextUrl.clone()
@@ -16,7 +27,7 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(url, 308)
     }
 
-    const username = decodeUsername(request.nextUrl.pathname.slice('/@'.length))
+    const username = decodeSegment(request.nextUrl.pathname.slice('/@'.length))
     const url = request.nextUrl.clone()
     url.pathname = username !== null && (await getAuthorByUsername(username))
         ? `/author/${encodeURIComponent(username)}`
@@ -24,8 +35,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(url)
 }
 
-/** Segment d'URL décodé ; null si l'encodage est invalide (ex. `/@%E0%A4%A`) → traité comme pseudo inconnu (404). */
-function decodeUsername(segment: string): string | null {
+/** Segment d'URL décodé ; null si l'encodage est invalide (ex. `/@%E0%A4%A`) → traité comme inconnu (404). */
+function decodeSegment(segment: string): string | null {
     try {
         return decodeURIComponent(segment)
     } catch {
@@ -35,5 +46,5 @@ function decodeUsername(segment: string): string | null {
 
 export const config = {
     // Les réécritures faites ici vers /author/… ne repassent pas par le proxy : pas de boucle
-    matcher: ['/@:username', '/author/:username'],
+    matcher: ['/@:username', '/author/:username', '/read/:slug'],
 }

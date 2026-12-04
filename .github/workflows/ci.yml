@@ -80,7 +80,9 @@ jobs:
       - name: Start Next.js production server
         run: |
           export RATE_LIMIT_STORY_CREATION="10"
-          export RATE_LIMIT_BOOKMARK="60"
+          export RATE_LIMIT_READING="120"
+          # Chiffrement des états de lecture sans compte (ADR 0040) : jetable, propre à ce run
+          export READER_STATE_SECRET="$(openssl rand -hex 32)"
           export RATE_LIMIT_DELETE="30"
           export RATE_LIMIT_SETTINGS="20"
           export RATE_LIMIT_LOGOUT="30"

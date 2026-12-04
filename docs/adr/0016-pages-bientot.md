@@ -10,7 +10,7 @@ Les liens du header et du footer mènent à des pages pas encore faites.
 
 ## Décision
 
-Pages « Bientôt disponible » (H1, phrase, bouton « Explorer les histoires ») en attendant leur construction. Le studio les a quittées le 2026-12-04 ; reste le lecteur.
+Pages « Bientôt disponible » (H1, phrase, bouton « Explorer les histoires ») en attendant leur construction. Le studio les a quittées le 2026-12-04, puis le lecteur (ADR 0040) : plus aucune page « Bientôt ».
 
 ## Conséquences
 

@@ -5,10 +5,10 @@
  * « Reprendre » et « Retirer » (avec confirmation) ; visiteur déconnecté = invitation (pas de redirection).
  *
  * Fixtures : un auteur et ses histoires sont créés une fois (jamais modifiés ensuite) ; chaque test crée
- * SON lecteur (connexion API) et pose ses marque-pages via `POST /api/bookmark`, puis fixe leurs dates par
+ * SON lecteur (connexion API) et pose ses marque-pages en ouvrant les histoires (`POST /api/read/{slug}`), puis fixe leurs dates par
  * SQL (« Lu le … » et ordre déterministes). Les tests qui retirent des histoires n'agissent donc que sur
  * les marque-pages de leur propre lecteur.
- * /read/{slug} n'est pas construit : on vérifie les href sans y naviguer.
+ * Les cartes sont vérifiées par leur href, sans naviguer vers /read/{slug} (tests/e2e/reader.spec.ts).
  */
 
 import { expect, test, type Page } from "@playwright/test"
@@ -53,10 +53,13 @@ const READ_AT = {
     orpheline: { iso: "2026-02-05T12:00:00Z", label: "Lu le 5 févr. 2026" },
 }
 
-/** Pose un marque-page pour l'utilisateur connecté de `page`, avec une date de dernière lecture fixée. */
+/**
+ * Pose un marque-page pour l'utilisateur connecté de `page`, avec une date de dernière lecture fixée.
+ * Le serveur l'écrit à l'ouverture de l'histoire (`POST /api/read/{slug}`) : `POST /api/bookmark` n'existe plus.
+ */
 async function bookmark(page: Page, username: string, story: CreatedStory, readAtIso?: string) {
-    const res = await page.request.post("/api/bookmark", { data: { slug: story.slug, nodeId: "node-1", variables: {} } })
-    expect(res.status(), `POST /api/bookmark ${story.slug}`).toBe(200)
+    const res = await page.request.post(`/api/read/${story.slug}`, { data: {} })
+    expect(res.status(), `POST /api/read/${story.slug}`).toBe(200)
     if (readAtIso) await setBookmarkUpdatedAt(await getProfileIdByUsername(username), story.id, readAtIso)
 }
 
@@ -68,12 +71,12 @@ test.describe("Bibliothèque — non connecté", () => {
     const expectInvitation = async (page: Page) => {
         await expect(h1(page)).toBeVisible()
         await expect(main(page).getByText("Connecte-toi pour retrouver tes lectures sur tous tes appareils.")).toBeVisible()
-        await expect(main(page).getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/auth")
+        await expect(main(page).getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/auth?next=%2Flibrary") // retour sur la bibliothèque après la connexion
         await expect(cards(page)).toHaveCount(0)
         await expect(anyCounter(page)).toHaveCount(0)
     }
 
-    test("visiteur : statut 200 (pas de redirection) et invitation « Se connecter » → /auth", async ({ page }) => {
+    test("visiteur : statut 200 (pas de redirection) et invitation « Se connecter » → /auth?next=/library", async ({ page }) => {
         const response = await page.goto("/library")
 
         expect(response!.status()).toBe(200)
@@ -81,7 +84,7 @@ test.describe("Bibliothèque — non connecté", () => {
         await expectInvitation(page)
 
         await main(page).getByRole("link", { name: "Se connecter" }).click()
-        await expect(page).toHaveURL((url) => url.pathname === "/auth")
+        await expect(page).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("next") === "/library")
     })
 
     test("session sans pseudo : même invitation (pas de bibliothèque sans profil)", async ({ page }) => {
@@ -192,9 +195,7 @@ test.describe("Bibliothèque — connecté", () => {
     test("n'affiche ni les marque-pages d'un autre lecteur, ni une histoire repassée en brouillon", async ({ page, playwright }, testInfo) => {
         // Un autre lecteur marque « Autre » (compte et contexte distincts)
         const otherReader = await createAuthor(playwright, testInfo)
-        const otherBookmark = await otherReader.api.post("/api/bookmark", {
-            data: { slug: f.autre.slug, nodeId: "node-1", variables: {} },
-        })
+        const otherBookmark = await otherReader.api.post(`/api/read/${f.autre.slug}`, { data: {} })
         expect(otherBookmark.status()).toBe(200)
 
         const me = await login(page)

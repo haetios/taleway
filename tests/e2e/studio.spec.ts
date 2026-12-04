@@ -44,7 +44,7 @@ test.describe("Studio — Mes histoires (/studio)", () => {
 
     const expectInvitation = async (page: Page) => {
         await expect(main(page).getByText("Connecte-toi pour écrire tes histoires.")).toBeVisible()
-        await expect(main(page).getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/auth")
+        await expect(main(page).getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/auth?next=%2Fstudio")
         await expect(main(page).getByRole("button", { name: "Nouvelle histoire" })).toHaveCount(0)
     }
 
@@ -59,7 +59,7 @@ test.describe("Studio — Mes histoires (/studio)", () => {
         return dialog
     }
 
-    test("visiteur déconnecté : invitation « Se connecter » vers /auth (pas de création possible)", async ({ page }) => {
+    test("visiteur déconnecté : invitation « Se connecter » vers /auth?next=/studio (pas de création possible)", async ({ page }) => {
         await page.goto("/studio")
 
         await expect(h1(page)).toBeVisible()
@@ -258,7 +258,7 @@ test.describe("Studio — canevas (/studio/{slug})", () => {
         test("visiteur déconnecté : invitation à se connecter, pas de canevas", async ({ page }) => {
             await page.goto("/studio/inconnue-2k3m4n")
 
-            await expect(page.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/auth")
+            await expect(page.getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/auth?next=%2Fstudio%2Finconnue-2k3m4n")
             await expect(canvasOf(page)).toHaveCount(0)
         })
     })

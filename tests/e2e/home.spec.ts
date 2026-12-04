@@ -7,7 +7,7 @@
  * avec un marqueur unique par run dans le titre, puis cible ses données par `?q=<marqueur>`.
  * Les describes à fixture tournent en mode « default » (séquentiel, un seul beforeAll par worker)
  * pour ne pas recréer les histoires sur chaque worker du projet fullyParallel.
- * /read/{slug} n'est qu'une page « Bientôt » : on vérifie les href des cartes sans y naviguer.
+ * Les cartes sont vérifiées par leur href, sans naviguer vers /read/{slug} (tests/e2e/reader.spec.ts).
  * Décision PO 2026-12-03 : « par @pseudo » mène à la page auteur `/@pseudo` (et non plus à `/?q=@pseudo`).
  */
 

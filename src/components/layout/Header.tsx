@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button"
 import { Avatar, Skeleton } from "@/components/ui/Feedback"
 import { Icon } from "@/components/ui/Icon"
 import { accountLinks } from "./account-links"
+import { AuthLink } from "./AuthLink"
 import { AccountMenu } from "./AccountMenu"
 import { HeaderFrame } from "./HeaderFrame"
 import { HeaderNav, NavLinks } from "./HeaderNav"
@@ -70,12 +71,12 @@ async function HeaderAccount() {
     const user = await getCurrentUser()
 
     if (!user) {
-        return <Button variant="secondary" size="sm" href="/auth">Se connecter</Button>
+        return <AuthLink variant="secondary" size="sm">Se connecter</AuthLink>
     }
 
     // Session ouverte (OTP/OAuth) mais pseudo jamais choisi : reprise du parcours /auth
     if (!user.username) {
-        return <Button variant="soft" size="sm" href="/auth">Choisir mon pseudo</Button>
+        return <AuthLink variant="soft" size="sm">Choisir mon pseudo</AuthLink>
     }
 
     return <AccountMenu username={user.username} />
@@ -86,11 +87,11 @@ async function MobileAccount() {
     const user = await getCurrentUser()
 
     if (!user) {
-        return <Button variant="secondary" block href="/auth">Se connecter</Button>
+        return <AuthLink variant="secondary" block>Se connecter</AuthLink>
     }
 
     if (!user.username) {
-        return <Button variant="soft" block href="/auth">Choisir mon pseudo</Button>
+        return <AuthLink variant="soft" block>Choisir mon pseudo</AuthLink>
     }
 
     return (

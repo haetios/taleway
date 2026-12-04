@@ -110,6 +110,14 @@ export async function insertLegacyDraft(profileId: string, title: string): Promi
   return slug;
 }
 
+/**
+ * Remplace le graphe stocké d'une histoire par SQL, SANS validation de l'API : prépare des états que
+ * `PUT /api/story/{slug}` refuse (ex. un bloc image / son qui cite un média disparu).
+ */
+export async function setStoryGraph(slug: string, graph: unknown): Promise<void> {
+  await sql`update stories set graph = ${sql.json(graph as never)} where slug = ${slug}`;
+}
+
 export async function closeSql() {
   await sql.end();
 }

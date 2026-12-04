@@ -47,21 +47,15 @@ export async function GET(
             return s500()
         }
 
-        //// Si draft et à l'utilisateur
-        //// Si published
+        // Graphe réservé à son auteur (brouillon ou publiée) : le lecteur ne reçoit jamais le graphe (ADR 0040)
         [story] = await db
         .select()
         .from(stories)
         .where(
             and(
                 eq(stories.slug, validSlug),
-                or(
-                    eq(stories.status, StoryStatus.published),
-                    and(
-                        eq(stories.profileId, user.id),
-                        eq(stories.status, StoryStatus.draft)
-                    )
-                )
+                eq(stories.profileId, user.id),
+                or(eq(stories.status, StoryStatus.published), eq(stories.status, StoryStatus.draft))
             )
         )
     } else {

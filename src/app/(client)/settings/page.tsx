@@ -1,3 +1,4 @@
+import { authHref } from "@/lib/auth-next"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { connection } from "next/server"
@@ -37,7 +38,7 @@ async function Settings() {
     const { data: { user } } = await supabase.auth.getUser()
     const settings = user && await getAccountSettings(user)
 
-    if (!user || !settings) redirect('/auth')
+    if (!user || !settings) redirect(authHref('/settings'))
 
     return (
         <div className="mt-6 grid gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:items-start md:gap-8">

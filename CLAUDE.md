@@ -22,9 +22,9 @@ Plateforme de **romans interactifs** (histoires à choix, graphe de nœuds). Nex
 ```
 .claude/agents/   test-writer, test-reviewer, code-reviewer      docs/        DESIGN, API.yml, DB.dbml, STORY-GRAPH, adr/
 scripts/          gen-icons, db-clean, test-prod, dev-fresh      supabase/    config.toml, templates/
-src/app/          (client)/ pages du site · (studio)/ canevas · api/ routes REST · lab/ vitrines
-src/components/   ui/ génériques · layout/ · auth/ · catalog/ · settings/ · library/ · studio/ (canvas/, panel/) · legal/
-src/              db/ · lib/ · services/ · story/ (moteur pur) · validations/ · proxy.ts (/@pseudo)
+src/app/          (client)/ pages du site · (studio)/ canevas · (reader)/ lecteur · api/ routes REST · lab/ vitrines
+src/components/   ui/ génériques · layout/ · auth/ · catalog/ · settings/ · library/ · studio/ (canvas/, panel/) · reader/ · legal/
+src/              db/ · lib/ · services/ · story/ (moteur pur) · validations/ · proxy.ts (/@pseudo, 404 de /read)
 tests/            unit/ · integration/ · e2e/ (+ helpers/) · helpers/
 TODO.md           roadmap du PO — ne jamais modifier
 ```
@@ -77,7 +77,7 @@ pnpm icons:gen         # régénère src/components/ui/icons.generated.ts
 
 ## Erreurs transverses (numérotation globale)
 
-Les erreurs n°1 à 39 sont réparties dans les `CLAUDE.md` locaux du dossier concerné ; ici, celles qui touchent tout le projet. Prochaine : **n°42**.
+Les erreurs n°1 à 39 sont réparties dans les `CLAUDE.md` locaux du dossier concerné ; ici, celles qui touchent tout le projet. Prochaine : **n°43**.
 
 16. **Renommage de fichier de route (`.tsx`→`.ts`)** : le cache `.next` garde l'ancien module → 500 « Could not parse module, file not found » fantômes en cascade. Fix : `rm -rf .next` + redémarrer `pnpm dev`.
 27. **Dev : « Could not validate `instant` »** sur `/` et `/auth` après des heures de `next dev` (état corrompu, code sain). Fix : `pnpm dev:fresh` (sinon `--clean`) avant de chercher dans le code ; diagnostic : `NEXT_PRIVATE_DEBUG_VALIDATION=1 pnpm dev`. Ne pas masquer par `export const instant = false`.
@@ -85,5 +85,6 @@ Les erreurs n°1 à 39 sont réparties dans les `CLAUDE.md` locaux du dossier co
 35. **`tsc` : « Cannot find module '…/page.js' » dans `.next/types/validator.ts`** après suppression ou renommage d'une route : types d'un ancien build. Fix : `npx next typegen`.
 37. **E2E en échec « 401 » sur `POST /api/auth/profile` ou « ENOENT … test-results/.playwright-artifacts »** : deux passages de tests simultanés (le `db:clean` de l'un supprime les comptes de l'autre, chaque Playwright vide `test-results/`). Fix : un seul passage à la fois, relancer seul.
 39. **Modification d'un agent (`.claude/agents/*.md` : outils, hooks, consigne) sans effet** : les définitions sont lues au démarrage de la session. Fix : nouvelle session, puis vérifier (ex. hook du code-reviewer : un `touch` doit être « Refusé »).
+42. **E2E en échec en série « PostgresError: remaining connection slots are reserved »** (`pnpm test:prod`, pages sans rapport) : `next dev` lancé depuis des heures garde des dizaines de connexions `postgres.js` inactives (un pool par rechargement à chaud), plus de place pour le serveur de prod :3001. Diagnostic : `select count(*) from pg_stat_activity where application_name='postgres.js'`. Fix : redémarrer `pnpm dev` (`pnpm dev:fresh`), relancer la passe.
 
 Index : n°1, 7, 12, 13, 19, 22 → `src/app/api/` · 3, 15 → `src/db/` · 9, 10, 18 → `src/validations/` · 11, 33 → `src/services/` · 25, 30, 34 → `src/app/` · 23, 24, 26, 36, 40 → `src/components/` · 2, 4, 5, 20, 21, 28, 41 → `supabase/` · 6, 8, 14, 17, 29, 32, 38 → `tests/`.

@@ -1,3 +1,4 @@
+import { authHref } from "@/lib/auth-next"
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { GRID_CLASSES, StoryCardSkeleton, toCardData } from "@/components/catalog/StoryCard"
@@ -44,7 +45,7 @@ function SignInInvitation() {
     return (
         <div className="mt-8 flex flex-col items-center gap-4 rounded-lg border border-dashed border-border-strong px-6 py-16 text-center">
             <p className="text-muted">Connecte-toi pour retrouver tes lectures sur tous tes appareils.</p>
-            <Button icon="arrow-right" href="/auth">Se connecter</Button>
+            <Button icon="arrow-right" href={authHref('/library')}>Se connecter</Button>
         </div>
     )
 }

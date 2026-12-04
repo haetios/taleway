@@ -122,3 +122,78 @@ export const graphWithBlocks = (pageBlocks: Json[], endBlocks: Json[] = []): Jso
     [startNode(), pageNode("p1", { blocks: pageBlocks }), endNode("e1", { blocks: endBlocks })],
     [nextEdge("n1", "start", "p1"), choiceEdge("c1", "p1", "e1")],
   )
+
+
+// --- Graphe de lecture (lecteur /read/{slug}) --------------------------------------------------------------------
+
+/**
+ * Histoire publiable pour tester le lecteur (ids stables, textes distincts pour détecter une fuite) :
+ *
+ *   Début → p1 « Le phare » (titre affiché) ── « Entrer » (courage +1) ──────────┐
+ *                │  ── « Prendre la lanterne » (unique, lanterne = oui, courage +1) ─┤→ aiguillage r1
+ *                │  ── « Forcer la porte » (courage ≥ 5, VERROUILLÉ)                   │    lanterne → `lumiere`
+ *                │  ── « Passage secret » (courage ≥ 5, MASQUÉ) → fin e1              │    sinon    → `ombre`
+ *   lumiere / ombre (titre non affiché) : « Monter » → fin e1 (victoire) · « Redescendre » → p1
+ *
+ * Variables : courage (nombre, visible), lanterne (oui-non, CACHÉE), clé (oui-non, visible), nom (texte, visible).
+ */
+export const READER = {
+  vars: { courage: "v_courage", lanterne: "v_lanterne", cle: "v_cle", nom: "v_nom" },
+  texts: {
+    p1Dark: "Tu arrives, Mara. Il fait sombre.",
+    p1Lit: "Tu arrives, Mara. La lanterne brille.",
+    lumiere: "La salle est claire.",
+    ombre: "La salle est sombre.",
+    end: "Bravo, tu as atteint le sommet.",
+  },
+} as const
+
+export const readerGraph = (): Json =>
+  graphOf(
+    [
+      startNode(),
+      pageNode("p1", {
+        title: "Le phare",
+        showTitle: true,
+        blocks: [textBlock("p1-b1", "Tu arrives, {{nom}}. {{si lanterne}}La lanterne brille.{{sinon}}Il fait sombre.{{fin}}")],
+      }),
+      routerNode("r1"),
+      pageNode("lumiere", { title: "Salle claire", showTitle: false, blocks: [textBlock("l-b1", READER.texts.lumiere)] }),
+      pageNode("ombre", { title: "Salle sombre", showTitle: false, blocks: [textBlock("o-b1", READER.texts.ombre)] }),
+      endNode("e1", { title: "La lumière", kind: "victory", blocks: [textBlock("e-b1", READER.texts.end)] }),
+    ],
+    [
+      nextEdge("n1", "start", "p1"),
+      choiceEdge("c_entrer", "p1", "r1", { label: "Entrer", order: 0, effects: [{ var: "v_courage", op: "+=", value: 1 }] }),
+      choiceEdge("c_lanterne", "p1", "r1", {
+        label: "Prendre la lanterne",
+        order: 1,
+        once: true,
+        effects: [{ var: "v_lanterne", op: "=", value: true }, { var: "v_courage", op: "+=", value: 1 }],
+      }),
+      choiceEdge("c_force", "p1", "r1", {
+        label: "Forcer la porte",
+        order: 2,
+        conditions: [[{ var: "v_courage", op: ">=", value: 5 }]],
+        whenUnmet: "locked",
+      }),
+      choiceEdge("c_secret", "p1", "e1", {
+        label: "Passage secret",
+        order: 3,
+        conditions: [[{ var: "v_courage", op: ">=", value: 5 }]],
+        whenUnmet: "hidden",
+      }),
+      routeEdge("r_lumiere", "r1", "lumiere", { order: 0, conditions: [[{ var: "v_lanterne", op: "==", value: true }]] }),
+      routeEdge("r_ombre", "r1", "ombre", { order: 1, default: true }),
+      choiceEdge("c_monter_l", "lumiere", "e1", { label: "Monter", order: 0 }),
+      choiceEdge("c_redescendre_l", "lumiere", "p1", { label: "Redescendre", order: 1 }),
+      choiceEdge("c_monter_o", "ombre", "e1", { label: "Monter", order: 0 }),
+      choiceEdge("c_redescendre_o", "ombre", "p1", { label: "Redescendre", order: 1 }),
+    ],
+    [
+      variable("v_courage", "courage", "number", 0, true),
+      variable("v_lanterne", "lanterne", "boolean", false, false),
+      variable("v_cle", "clé", "boolean", false, true),
+      variable("v_nom", "nom", "text", "Mara", true),
+    ],
+  )

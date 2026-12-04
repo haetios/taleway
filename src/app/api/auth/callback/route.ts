@@ -1,3 +1,4 @@
+import { AUTH_NEXT_COOKIE, safeNext } from "@/lib/auth-next";
 import { getSupabaseServerClient } from "@/lib/supabase";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -10,22 +11,29 @@ import { NextRequest, NextResponse } from "next/server";
  *
  * Erreurs : redirection vers /auth?error=... (le navigateur ne sait pas
  * lire un problem+json sur une 302).
+ * Retour après connexion (ADR 0041) : le `next` gardé en cookie au départ
+ * est relu, revalidé, effacé et transmis à /auth (succès comme erreur).
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const code = searchParams.get("code")
   const oauthError = searchParams.get("error")
+  const next = safeNext(request.cookies.get(AUTH_NEXT_COOKIE)?.value)
+
+  /** Redirection vers /auth avec ses paramètres (+ next), cookie de next effacé. */
+  const toAuth = (params: Record<string, string> = {}) => {
+    const url = new URL("/auth", request.url)
+    for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+    if (next) url.searchParams.set("next", next)
+    const response = NextResponse.redirect(url)
+    if (request.cookies.has(AUTH_NEXT_COOKIE)) response.cookies.delete(AUTH_NEXT_COOKIE)
+    return response
+  }
 
   // Le provider peut renvoyer une erreur explicite (refus de consentement...)
-  if (oauthError) {
-    return NextResponse.redirect(
-      new URL(`/auth?error=${encodeURIComponent(oauthError)}`, request.url)
-    )
-  }
+  if (oauthError) return toAuth({ error: oauthError })
 
-  if (!code) {
-    return NextResponse.redirect(new URL("/auth?error=missing_code", request.url))
-  }
+  if (!code) return toAuth({ error: "missing_code" })
 
   const supabase = await getSupabaseServerClient()
 
@@ -35,10 +43,10 @@ export async function GET(request: NextRequest) {
     // Code expiré/consommé ou verifier PKCE absent : pas de distinction
     // utile côté navigateur — redirection d'échec générique.
     console.error("[auth/callback]", error)
-    return NextResponse.redirect(new URL("/auth?error=exchange_failed", request.url))
+    return toAuth({ error: "exchange_failed" })
   }
 
   // Session posée (cookie sb-... joint automatiquement). Prochaine étape
   // du flux : le front vérifie GET /profile/settings — 404 = profil à créer.
-  return NextResponse.redirect(new URL("/auth", request.url))
+  return toAuth()
 }

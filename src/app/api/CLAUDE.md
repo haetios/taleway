@@ -10,6 +10,8 @@ Contrat : `docs/API.yml` (OpenAPI) — à mettre à jour dans la même étape qu
 - Rate limit : `src/lib/rate-limit.ts` (un limiteur par action, `RATE_LIMIT_*` en env, noms identiques dans `ci.yml`) ; 429 + `Retry-After` ; clé = `user.id` APRÈS auth, jamais un id d'URL.
 - Listes paginées : `s200(data, meta)` → `{ data, meta }`. Body JSON : toujours `parseJsonBody` (`src/lib/parse-json-body.ts`).
 - Médias : `story/[slug]/media` (GET liste + quota, POST réserve l'envoi) et `story/[slug]/media/[id]` (PUT `{status:'ready'}` valide, DELETE supprime partout) — logique dans `services/story-media.ts`, rate limit `mediaUploadLimiter` (`RATE_LIMIT_MEDIA_UPLOAD`).
+- Lecture : `read/[slug]` (POST, session facultative ; rate limit `readingLimiter` par `user.id`, sinon par IP `x-real-ip` / `x-forwarded-for`) — logique dans `services/reading.ts`. `bookmark` n'a plus de POST (405) ; `story/[slug]?withGraph=true` réservé à l'auteur (ADR 0040).
+- Retour après connexion (ADR 0041) : `oauth/[provider]?next=` → cookie httpOnly `taleway-auth-next` (`AUTH_NEXT_COOKIE`, 10 min) relu, revalidé (`safeNext`, `src/lib/auth-next.ts`) et effacé par `callback`, qui le passe à `/auth?next=` ; jamais dans `redirectTo` (liste blanche d'URL de Supabase). 409 du lecteur : `detail` partagés avec le client (`READ_CONFLICT`, `src/lib/reading-errors.ts`).
 - Après tout changement de route : `pnpm test` (intégration) — voir `tests/CLAUDE.md`.
 
 ## Erreurs rencontrées

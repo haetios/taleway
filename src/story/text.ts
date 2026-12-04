@@ -4,9 +4,9 @@
  *
  * Tout ce qui est entre doubles accolades est une **expression** ; une accolade simple reste du texte et `\{{`
  * est littéral. Chaque bloc de texte est lu seul. Module pur : le studio (coloration, erreurs), les diagnostics
- * et plus tard le lecteur (évaluation) s'appuient sur la même lecture (`readText`).
+ * et le lecteur (`renderText`, évaluation) s'appuient sur la même lecture (`readText`).
  */
-import type { VariableType } from "./format"
+import type { Variable, VariableType, VariableValue } from "./format"
 
 /** Mots-clés du texte conditionnel, interdits comme noms de variables (forme canonique, en français). */
 export const TEXT_KEYWORDS = ['si', 'sinon', 'fin', 'et', 'ou', 'non', 'vrai', 'faux'] as const
@@ -300,4 +300,98 @@ export function renameInText(text: string, oldName: string, newName: string): st
     let result = text
     for (const { from, to, text: replacement } of replacements.reverse()) result = result.slice(0, from) + replacement + result.slice(to)
     return result
+}
+
+// ----------------------------------------------------------------- Rendu au lecteur
+
+/** Valeur affichée d'une variable : nombre en chiffres, booléen « oui » / « non », texte tel quel. */
+export function formatVariableValue(value: VariableValue | undefined, type: VariableType): string {
+    if (type === 'boolean') return value ? 'oui' : 'non'
+    return String(value ?? '')
+}
+
+/** Texte littéral entre deux expressions : `\{{` s'affiche `{{`. */
+const literal = (text: string) => text.replaceAll('\\{{', '{{')
+
+function termValue(text: string, value: Value): VariableValue {
+    const raw = text.slice(value.from, value.to)
+    if (value.type === 'number') return Number(raw)
+    if (value.type === 'boolean') return raw === 'vrai'
+    return raw.slice(1, -1)
+}
+
+function termIsTrue(text: string, term: Term, current: VariableValue | undefined): boolean {
+    if (term.op === null) return term.negated ? current !== true : current === true
+    const expected = termValue(text, term.value!)
+    switch (term.op) {
+        case '=': return current === expected
+        case '!=': return current !== expected
+        case '>=': return Number(current) >= Number(expected)
+        case '<=': return Number(current) <= Number(expected)
+        case '>': return Number(current) > Number(expected)
+        case '<': return Number(current) < Number(expected)
+    }
+}
+
+/**
+ * Texte d'un bloc tel que le lecteur le voit : `{{nom}}` remplacé par sa valeur, `{{si}}` évalués (seule la
+ * branche retenue reste), `\{{` littéral. Bloc en erreur (syntaxe, variable inconnue : impossible sur une histoire
+ * publiée) → toutes les expressions retirées, le reste du texte gardé. `values` : valeurs par id de variable.
+ */
+export function renderText(text: string, variables: readonly Variable[], values: Readonly<Record<string, VariableValue>>): string {
+    const { expressions, unclosed } = readText(text)
+    if (textIssues(text, variables).length > 0) {
+        let result = ''
+        let at = 0
+        for (const expression of expressions) {
+            result += literal(text.slice(at, expression.from))
+            at = expression.to
+        }
+        const end = unclosed ?? text.length
+        result += literal(text.slice(at, end))
+        return unclosed === null ? result : result + literal(text.slice(unclosed + 2))
+    }
+
+    const byName = new Map(variables.map((variable) => [variable.name, variable]))
+    const valueOfName = (name: string) => values[byName.get(name)!.id]
+    const conditionIsTrue = (condition: Term[][]) =>
+        condition.some((group) => group.every((term) => termIsTrue(text, term, valueOfName(term.variable.text))))
+
+    /** Un niveau de `{{si}}` : `shown` = la branche courante s'affiche ; `taken` = une branche a déjà été retenue. */
+    const stack: { shown: boolean, taken: boolean, parentShown: boolean }[] = []
+    const visible = () => stack.length === 0 || stack.at(-1)!.shown
+    let result = ''
+    let at = 0
+    for (const expression of expressions) {
+        if (visible()) result += literal(text.slice(at, expression.from))
+        at = expression.to
+        const top = stack.at(-1)
+        switch (expression.kind) {
+            case 'reference': {
+                if (visible()) {
+                    const variable = byName.get(expression.reference!.text)!
+                    result += formatVariableValue(values[variable.id], variable.type)
+                }
+                break
+            }
+            case 'if': {
+                const parentShown = visible()
+                const shown = parentShown && conditionIsTrue(expression.condition!)
+                stack.push({ shown, taken: shown, parentShown })
+                break
+            }
+            case 'else-if':
+                top!.shown = top!.parentShown && !top!.taken && conditionIsTrue(expression.condition!)
+                top!.taken ||= top!.shown
+                break
+            case 'else':
+                top!.shown = top!.parentShown && !top!.taken
+                top!.taken = true
+                break
+            case 'end':
+                stack.pop()
+                break
+        }
+    }
+    return result + literal(text.slice(at))
 }

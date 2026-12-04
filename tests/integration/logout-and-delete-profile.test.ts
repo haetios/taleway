@@ -9,6 +9,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, sessionCookie, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
 import { publishableGraph } from "../helpers/story-graph";
+import { readStory } from "../helpers/read";
 import {
   countBookmarksOfProfile,
   countBookmarksOnStories,
@@ -134,10 +135,14 @@ describe("DELETE /api/profile/[id]", () => {
     const victimId = published.profileId;
 
     // Marque-page d'un lecteur sur une histoire de victim, et de victim sur celle du lecteur
-    const { res: bm1 } = await post("/api/bookmark", { slug: published.slug, nodeId: "node-1", variables: {} }, reader.cookie);
+    // (le marque-page est écrit par le serveur à la lecture : POST /api/bookmark n'existe plus)
+    const { res: bm1 } = await readStory(published.slug, {}, { cookie: reader.cookie });
     expect(bm1.status).toBe(200);
-    const { res: bm2 } = await post("/api/bookmark", { slug: readerStory.slug, nodeId: "node-1", variables: {} }, victim.cookie);
+    const { res: bm2 } = await readStory(readerStory.slug, {}, { cookie: victim.cookie });
     expect(bm2.status).toBe(200);
+    // Garde-fou : les marque-pages existent bien avant la suppression (sinon les « 0 » plus bas ne prouveraient rien)
+    expect(await countBookmarksOnStories([published.id])).toBe(1);
+    expect(await countBookmarksOfProfile(victimId)).toBe(1);
 
     const { res } = await request(`/api/profile/${victimId}`, "DELETE", undefined, victim.cookie);
     expect(res.status).toBe(204);

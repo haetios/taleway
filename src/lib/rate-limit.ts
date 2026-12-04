@@ -27,11 +27,12 @@ export const storyCreationLimiter = new RateLimiterRedis({
     duration: 3600
 })
 
-export const bookmarkLimiter = new RateLimiterRedis({
-  storeClient: redis,
-  keyPrefix: "rl_bookmark",
-  points: Number(process.env.RATE_LIMIT_BOOKMARK ?? 60),
-  duration: 60, // 1 minute
+/** Lecture (POST /api/read/{slug}, une requête par page) : 120/min par utilisateur, sinon par IP. */
+export const readingLimiter = new RateLimiterRedis({
+    storeClient: redis,
+    keyPrefix: "rl_reading",
+    points: Number(process.env.RATE_LIMIT_READING ?? 120),
+    duration: 60
 });
 
 /** Écritures sensibles (PUT story) : 100/h et par utilisateur. */

@@ -25,7 +25,8 @@ export type MediaQuota = { used: number, quota: number }
 type Executor = Pick<typeof db, 'select'>
 
 const bucket = () => getSupabaseAdminClient().storage.from(MEDIA_BUCKET)
-const publicUrl = (path: string) => bucket().getPublicUrl(path).data.publicUrl
+/** URL publique d'un fichier de l'espace `story-media` (lien secret : chemin impossible à deviner). */
+export const mediaPublicUrl = (path: string) => bucket().getPublicUrl(path).data.publicUrl
 
 function toMediaDto(media: StoryMedia): MediaDto {
     return {
@@ -34,7 +35,7 @@ function toMediaDto(media: StoryMedia): MediaDto {
         name: media.name,
         mime: media.mime,
         size: media.size,
-        url: publicUrl(media.path),
+        url: mediaPublicUrl(media.path),
         createdAt: media.createdAt.toISOString(),
     }
 }
@@ -125,7 +126,7 @@ export async function reserveMedia(profileId: string, slug: string, file: Reserv
 
 /** Taille réelle et premiers octets du fichier envoyé (requête partielle sur le lien public), ou null s'il manque. */
 async function inspectUploadedFile(path: string): Promise<{ size: number, contentType: string, head: Uint8Array } | null> {
-    const res = await fetch(publicUrl(path), { headers: { Range: `bytes=0-${MEDIA_SNIFF_BYTES - 1}` }, cache: 'no-store' })
+    const res = await fetch(mediaPublicUrl(path), { headers: { Range: `bytes=0-${MEDIA_SNIFF_BYTES - 1}` }, cache: 'no-store' })
     if (res.status !== 200 && res.status !== 206) return null
     const head = new Uint8Array(await res.arrayBuffer())
     // 206 : « bytes 0-15/TOTAL » ; 200 (fichier plus court que la plage) : tout le fichier est là

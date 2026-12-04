@@ -114,7 +114,9 @@ paths:
       description: |
         Redirige le navigateur vers l'écran de consentement du provider
         (PKCE : verifier stocké en cookie). Au retour, le provider atterrit
-        sur /api/auth/callback.
+        sur /api/auth/callback. `next` (retour après connexion, ADR 0041) :
+        s'il désigne une page du site, gardé dans le cookie httpOnly
+        `taleway-auth-next` (10 min) ; sinon ignoré.
       tags: [Auth]
       parameters:
         - name: provider
@@ -123,6 +125,12 @@ paths:
           schema:
             type: string
             enum: [discord, google]
+        - name: next
+          in: query
+          required: false
+          description: Page où revenir après connexion (chemin du site, ex. `/read/{slug}`)
+          schema:
+            type: string
       responses:
         '307':
           description: Redirection vers l'URL d'autorisation du provider
@@ -138,7 +146,9 @@ paths:
         Appelé par le provider après consentement (`?code=...`). Échange le
         code contre une session (cookie `sb-...`) puis redirige vers /auth.
         En cas d'échec : redirection vers /auth?error=... (le navigateur ne
-        lit pas le problem+json sur une redirection).
+        lit pas le problem+json sur une redirection). Cookie
+        `taleway-auth-next` présent et valide : `next` ajouté à la
+        redirection (succès comme échec), cookie effacé.
       tags: [Auth]
       responses:
         '307':
@@ -261,8 +271,9 @@ paths:
       summary: Récupérer une histoire
       description: |
         Sans `withGraph` : métadonnées des histoires publiées (public, sans
-        session). Avec `withGraph=true` : inclut le graphe ; visible si
-        l'histoire est publiée OU brouillon appartenant à l'utilisateur.
+        session). Avec `withGraph=true` : inclut le graphe, réservé à son
+        auteur (brouillon ou publiée) ; l'histoire d'un autre → 404. Le
+        lecteur ne reçoit jamais le graphe (ADR 0040, `/api/read/{slug}`).
       tags: [Story]
       parameters:
         - name: withGraph
@@ -432,7 +443,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Quota de l'histoire dépassé (`detail` : « Story media quota exceeded »)
+          description: "Quota de l'histoire dépassé (`detail` : « Story media quota exceeded »)"
           content:
             application/json:
               schema:
@@ -721,6 +732,68 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/read/{slug}:
+    parameters:
+      - $ref: '#/components/parameters/SlugParam'
+
+    post:
+      summary: Lire (page courante, choix, recommencer)
+      description: |
+        Moteur de lecture côté serveur (ADR 0040) : le lecteur ne reçoit que
+        la page courante, jamais le graphe, une condition brute, une branche
+        non choisie d'un `{{si}}` ni une variable cachée. Session facultative.
+
+        État courant : `restart` → début. Sinon, connecté (avec profil) :
+        son marque-page ; à défaut le jeton `state` (progression du
+        navigateur adoptée à la connexion) ; à défaut le début. Sans compte :
+        le jeton `state` s'il est valide, sinon le début. Jeton falsifié,
+        illisible ou d'une autre histoire → ignoré (début), jamais d'erreur.
+        État repris sur un graphe modifié : variables réparées, page disparue
+        → début. Puis `choice` est appliqué (effets, aiguillages).
+
+        Chaque 200 sauvegarde l'état : connecté → marque-page (upsert,
+        date de dernière lecture = maintenant) ; sans compte → nouveau jeton
+        `state` renvoyé (chiffré et authentifié par le serveur, à renvoyer tel quel).
+        Rate limit : par utilisateur, sinon par IP (`RATE_LIMIT_READING`,
+        120/min par défaut).
+      tags: [Reading]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state: { type: string, description: Jeton d'état chiffré reçu d'une lecture précédente }
+                choice: { type: string, description: Id du choix cliqué sur la page courante }
+                restart: { type: boolean, enum: [true], description: Recommencer au début }
+      responses:
+        '200':
+          description: Page courante après l'étape
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReaderPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            Choix indisponible (inconnu, verrouillé, masqué, unique déjà pris,
+            d'une autre page) : « Choice not available », rien n'est sauvegardé ;
+            ou histoire impossible à lire ici (boucle d'aiguillages) :
+            « Story cannot be read here ».
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /api/bookmark:
     get:
       summary: Bibliothèque (histoires commencées)
@@ -748,41 +821,9 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-    post:
-      summary: Sauvegarder sa position dans une histoire
-      description: >
-        Crée ou remplace le marque-page de l'utilisateur sur une histoire
-        publiée (un seul par histoire). Chaque sauvegarde met à jour sa date
-        de dernière lecture (l'histoire remonte en tête de la bibliothèque).
-      tags: [Bookmark]
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [slug, nodeId, variables]
-              properties:
-                slug:
-                  type: string
-                nodeId:
-                  type: string
-                  minLength: 1
-                variables:
-                  description: Valeurs des variables de lecture (JSON libre)
-      responses:
-        '200':
-          description: Marque-page enregistré
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
+    # Pas de POST (ADR 0040) : le marque-page est écrit par le serveur pendant la lecture
+    # (POST /api/read/{slug}) ; un marque-page posé par le client permettrait de sauter à
+    # n'importe quelle page. Méthode absente → 405.
 
   /api/bookmark/{slug}:
     parameters:
@@ -1204,6 +1245,51 @@ components:
           format: date-time
           description: Dernière lecture (dernière sauvegarde du marque-page)
 
+    ReaderPage:
+      type: object
+      description: Ce que le lecteur voit de la page courante (ADR 0040)
+      required: [node, choices, variables, state]
+      properties:
+        node:
+          type: object
+          required: [id, type, title, kind, blocks]
+          properties:
+            id: { type: string }
+            type: { type: string, enum: [page, end] }
+            title: { type: string, nullable: true, description: "Page : titre si l'auteur l'affiche, sinon null ; fin : toujours" }
+            kind: { type: string, enum: [victory, defeat, neutral, secret], nullable: true, description: Fins seulement }
+            blocks:
+              type: array
+              description: Texte déjà calculé ; image / son dont le média n'existe plus retirés
+              items:
+                oneOf:
+                  - { type: object, properties: { type: { enum: [text] }, text: { type: string } } }
+                  - { type: object, properties: { type: { enum: [image] }, url: { type: string }, alt: { type: string } } }
+                  - { type: object, properties: { type: { enum: [sound] }, url: { type: string }, mode: { enum: [effect, ambience] }, loop: { type: boolean } } }
+                  - { type: object, properties: { type: { enum: [stop-ambience] } } }
+        choices:
+          type: array
+          description: Dans l'ordre ; masqués non remplis et uniques déjà pris absents ; vide pour une fin
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              label: { type: string }
+              status: { type: string, enum: [available, locked] }
+              reason: { type: string, nullable: true, description: "Condition lisible d'un choix verrouillé (« courage ≥ 2 »)" }
+        variables:
+          type: array
+          description: Variables visibles seulement, valeur formatée (« oui » / « non »)
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              value: { type: string }
+        state:
+          type: string
+          nullable: true
+          description: Jeton d'état chiffré (sans compte) ; null pour un connecté
+
     Bookmark:
       type: object
       properties:
@@ -1216,8 +1302,14 @@ components:
           type: integer
         nodeId:
           type: string
+          description: Page ou fin affichée
         variables:
           type: object
+          description: Valeurs des variables, par id
+        taken:
+          type: array
+          items: { type: string }
+          description: Choix uniques déjà pris (ids)
         createdAt:
           type: string
           format: date-time

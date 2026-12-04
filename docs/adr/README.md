@@ -50,3 +50,5 @@ Les ADR 0001 à 0006 (octobre 2026) ont été reconstitués a posteriori depuis 
 | [0037](0037-bilan-de-fin-de-tache.md) | Une session par tâche, bilan de fin de tâche | 2026-12-04 | Acceptée |
 | [0038](0038-studio-texte-conditionnel.md) | Studio : écrire le texte conditionnel {{si}} (accolades auto, autocomplétion, coloration) | 2026-12-04 | Acceptée |
 | [0039](0039-studio-medias.md) | Studio : médias (images et sons téléversés, médiathèque, ambiance) | 2026-12-04 | Acceptée |
+| [0040](0040-lecteur-production.md) | Lecteur de production : moteur côté serveur, lecture sans compte, reprise directe | 2026-12-04 | Acceptée |
+| [0041](0041-retour-apres-connexion-et-erreurs-du-lecteur.md) | Retour après connexion (?next=) et messages d'erreur du lecteur | 2026-12-04 | Acceptée |

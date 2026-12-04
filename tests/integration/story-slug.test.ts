@@ -71,9 +71,45 @@ describe("GET /api/story/[slug]", () => {
     const { res, json } = await request(`/api/story/${slug}`, "GET");
     expect(res.status).toBe(200);
     expect(json.data.status).toBe("published");
-    // NOTE : actuellement le mode metadata renvoie TOUTE la row, graph inclus.
-    // Si un jour le graphe est exclu (performances), dé-commenter :
-    // expect(json.data.graph).toBeUndefined();
+    // Le lecteur ne reçoit jamais le graphe d'un coup : métadonnées seulement
+    expect(json.data.graph).toBeUndefined();
+  });
+
+  // Décision PO 2026-12-04 : `withGraph=true` est réservé à l'auteur (la lecture passe par POST /api/read/{slug}).
+  it("404 — withGraph sur l'histoire PUBLIÉE d'un autre : le graphe n'est pas lisible par un tiers", async () => {
+    const author = await createTestUser("slugpubgraph");
+    const stranger = await createTestUser("slugstranger");
+    const slug = await createStory(`Graphe fermé ${author.username}`, author.cookie);
+    const { res: published } = await request(`/api/story/${slug}`, "PUT", { graph: publishableGraph(), status: "published" }, author.cookie);
+    expect(published.status).toBe(200);
+
+    const { res, json } = await request(`/api/story/${slug}?withGraph=true`, "GET", undefined, stranger.cookie);
+    expect(res.status).toBe(404);
+    expect(JSON.stringify(json)).not.toContain("nodes");
+
+    // Garde-fou : l'histoire existe bien et reste publique sans le graphe
+    const { res: meta } = await request(`/api/story/${slug}`, "GET", undefined, stranger.cookie);
+    expect(meta.status).toBe(200);
+  });
+
+  it("200 — withGraph sur sa propre histoire PUBLIÉE : l'auteur lit son graphe", async () => {
+    const author = await createTestUser("slugpubowner");
+    const slug = await createStory(`Graphe ouvert ${author.username}`, author.cookie);
+    await request(`/api/story/${slug}`, "PUT", { graph: publishableGraph(), status: "published" }, author.cookie);
+
+    const { res, json } = await request(`/api/story/${slug}?withGraph=true`, "GET", undefined, author.cookie);
+    expect(res.status).toBe(200);
+    expect(json.data.status).toBe("published");
+    expect(json.data.graph).toEqual(publishableGraph());
+  });
+
+  it("404 — withGraph sur le brouillon d'un autre", async () => {
+    const author = await createTestUser("slugdraftgraph");
+    const stranger = await createTestUser("slugdraftstranger");
+    const slug = await createStory(`Brouillon fermé ${author.username}`, author.cookie);
+
+    const { res } = await request(`/api/story/${slug}?withGraph=true`, "GET", undefined, stranger.cookie);
+    expect(res.status).toBe(404);
   });
 });
 

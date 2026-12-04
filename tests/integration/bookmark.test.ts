@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll } from "vitest";
 import { createTestUser, post, type TestUser } from "../helpers/auth";
 import { request } from "../helpers/http";
 import { insertBookmark } from "../helpers/db";
+import { readStory } from "../helpers/read";
 import { publishableGraph } from "../helpers/story-graph";
 
 /** Récupère le profileId d'un user via une story qu'il possède (PUT renvoie la row). */
@@ -28,112 +29,44 @@ async function createPublishedStory(cookie: string, title: string) {
 // closeSql inutile : vitest termine le process (la connexion SQL meurt avec).
 // (Un afterAll ici fermerait le singleton pendant que l'autre describe l'utilise.)
 
-describe("POST /api/bookmark (upsert)", () => {
-  let reader: TestUser;
-  let author: TestUser;
+describe("POST /api/bookmark — supprimé (le serveur écrit le marque-page à la lecture : POST /api/read/{slug})", () => {
+  // Décision PO 2026-12-04 : un client ne peut plus poser un marque-page arbitraire (sauter à une page, falsifier ses variables).
+  it("405 — avec session et un corps qui était valide : aucun marque-page n'est créé", async () => {
+    const reader = await createTestUser("bmpost");
+    const author = await createTestUser("bmpostauthor");
+    const { slug } = await createPublishedStory(author.cookie, `Plus de POST ${author.username}`);
 
-  beforeAll(async () => {
-    reader = await createTestUser("bmpost");
-    author = await createTestUser("bmpostauthor");
+    const { res } = await post("/api/bookmark", { slug, nodeId: "p1", variables: {} }, reader.cookie);
+    expect(res.status).toBe(405);
+
+    const { res: get } = await request(`/api/bookmark/${slug}`, "GET", undefined, reader.cookie);
+    expect(get.status).toBe(404);
   });
 
-  it("400 — payload invalide (nodeId manquant)", async () => {
-    const { res } = await post("/api/bookmark", { slug: "quelconque-234567" }, reader.cookie);
-    expect(res.status).toBe(400);
+  it("405 — sans session aussi (la méthode n'existe plus, pas d'abord un 401)", async () => {
+    const { res } = await post("/api/bookmark", { slug: "quelconque-234567", nodeId: "p1", variables: {} });
+    expect(res.status).toBe(405);
   });
+});
 
-  it("401 — sans session", async () => {
-    const { res } = await post("/api/bookmark", { slug: "quelconque-234567", nodeId: "node-1", variables: {} });
-    expect(res.status).toBe(401);
-  });
-
-  it("404 — story inconnue (fusionnel)", async () => {
-    const { res } = await post(
-      "/api/bookmark",
-      { slug: "inexistant-234567", nodeId: "node-1", variables: {} },
-      reader.cookie
-    );
-    expect(res.status).toBe(404);
-  });
-
-  it("200 — création implicite puis mise à jour (upsert), lisible au GET", async () => {
-    const { slug } = await createPublishedStory(author.cookie, `Upsert ${author.username}`);
-
-    // 1er POST → le bookmark n'existe pas → upsert le crée
-    const { res: post1 } = await post(
-      "/api/bookmark",
-      { slug, nodeId: "node-a", variables: { confiance: 10 } },
-      reader.cookie
-    );
-    expect(post1.status).toBe(200);
-
-    // GET confirme la position sauvegardée
-    const { res: get1, json: getJson1 } = await request(`/api/bookmark/${slug}`, "GET", undefined, reader.cookie);
-    expect(get1.status).toBe(200);
-    expect(getJson1.data.nodeId).toBe("node-a");
-    expect(getJson1.data.variables).toEqual({ confiance: 10 });
-
-    // 2e POST → le bookmark existe → upsert le met à jour
-    const { res: post2 } = await post(
-      "/api/bookmark",
-      { slug, nodeId: "node-b", variables: { confiance: 20 } },
-      reader.cookie
-    );
-    expect(post2.status).toBe(200);
-
-    // GET confirme la nouvelle position
-    const { res: get2, json: getJson2 } = await request(`/api/bookmark/${slug}`, "GET", undefined, reader.cookie);
-    expect(get2.status).toBe(200);
-    expect(getJson2.data.nodeId).toBe("node-b");
-    expect(getJson2.data.variables).toEqual({ confiance: 20 });
-  });
-
-  it("404 — bookmark refusé sur un draft d'autrui (non published)", async () => {
-    // Draft jamais publié par son auteur
-    const { json } = await post("/api/story", { title: `Draft caché ${author.username}` }, author.cookie);
-    const draftSlug = json.data.slug as string;
-
-    const { res } = await post(
-      "/api/bookmark",
-      { slug: draftSlug, nodeId: "node-1", variables: {} },
-      reader.cookie
-    );
-    expect(res.status).toBe(404);
-  });
-
-  it("429 — rate limit dépassé (61e sauvegarde dans la minute, limite à 60)", async () => {
-    // User dédié + story dédiée (fixtures à part pour ne pas polluer les autres tests)
-    const rl = await createTestUser("bmratelimit");
-    const rlAuthor = await createTestUser("bmratelimitauth");
-    const { slug } = await createPublishedStory(rlAuthor.cookie, `RL bookmark ${rlAuthor.username}`);
-
-    for (let i = 0; i < 61; i++) {
-      const { res } = await post(
-        "/api/bookmark",
-        { slug, nodeId: `node-${i}`, variables: {} },
-        rl.cookie
-      );
-      if (i < 60) {
-        expect(res.status).toBe(200);
-      } else {
-        expect(res.status).toBe(429);
-        expect(res.headers.get("retry-after")).not.toBeNull();
-      }
-    }
-  });
-
-  it("isolation — le bookmark d'un lecteur n'apparaît pas chez un autre", async () => {
+describe("Marque-page écrit par la lecture (POST /api/read/{slug}) — isolation entre lecteurs", () => {
+  it("le marque-page d'un lecteur n'apparaît pas chez un autre, et sa mise à jour non plus", async () => {
+    const author = await createTestUser("bmisoauthor");
+    const reader = await createTestUser("bmiso");
+    const otherReader = await createTestUser("bmisoother");
     const { slug } = await createPublishedStory(author.cookie, `Iso bookmark ${author.username}`);
-    const otherReader = await createTestUser("bmiso");
 
-    await post("/api/bookmark", { slug, nodeId: "node-x" }, reader.cookie);
+    await readStory(slug, {}, { cookie: reader.cookie });
 
     // reader a un bookmark, otherReader non
+    const { res: getOwn } = await request(`/api/bookmark/${slug}`, "GET", undefined, reader.cookie);
+    expect(getOwn.status).toBe(200);
     const { res: getOther } = await request(`/api/bookmark/${slug}`, "GET", undefined, otherReader.cookie);
     expect(getOther.status).toBe(404);
 
-    // La mise à jour par reader ne touche pas otherReader (le sien reste absent)
-    await post("/api/bookmark", { slug, nodeId: "node-y" }, reader.cookie);
+    // La mise à jour par reader (choix → fin) ne touche pas otherReader (le sien reste absent)
+    const { res: choose } = await readStory(slug, { choice: "c1" }, { cookie: reader.cookie });
+    expect(choose.status).toBe(200);
     const { res: getOtherAfter } = await request(`/api/bookmark/${slug}`, "GET", undefined, otherReader.cookie);
     expect(getOtherAfter.status).toBe(404);
   });
@@ -152,7 +85,7 @@ describe("GET /api/bookmark/[slug]", () => {
     const s = await createPublishedStory(author.cookie, `Lecture bookmark ${author.username}`);
     slug = s.slug;
     storyId = s.storyId;
-    // Fixture directe : le POST /bookmark n'existe pas encore (TDD).
+    // Fixture directe (SQL) : plus de POST /bookmark.
     // Le bookmark appartient au LECTEUR (user) sur la story de l'AUTEUR.
     await insertBookmark(await getProfileId(user), storyId, NODE_ID);
   });

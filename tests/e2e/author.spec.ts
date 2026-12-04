@@ -8,7 +8,7 @@
  * Base partagée : chaque describe crée ses auteurs (pseudo unique par run) et ne regarde que leurs
  * histoires. Les describes à fixtures tournent en mode « default » (un seul beforeAll par worker).
  * Les quotas (création 10/h/utilisateur) sont contournés pour la pagination par insertion SQL directe.
- * /read/{slug} n'est pas construit : on vérifie les href des cartes sans y naviguer.
+ * Les cartes sont vérifiées par leur href, sans naviguer vers /read/{slug} (tests/e2e/reader.spec.ts).
  */
 
 import { expect, test, type Locator, type Page } from "@playwright/test"

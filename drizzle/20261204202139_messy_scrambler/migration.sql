@@ -1,0 +1,1 @@
+ALTER TABLE "bookmarks" ADD COLUMN "taken" text[] DEFAULT '{}'::text[] NOT NULL;

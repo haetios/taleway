@@ -27,8 +27,9 @@ table bookmarks {
     id integer [pk]
     profile_id uuid [ref: > profiles.id, not null, delete: cascade]
     story_id integer [ref: > stories.id, not null, delete: cascade]
-    node_id text [not null]
-    variables json
+    node_id text [not null, note: 'page ou fin affichée']
+    variables json [note: 'valeurs des variables, par id']
+    taken "text[]" [not null, default: `'{}'`, note: 'choix uniques (once) déjà pris : ids (ADR 0040)']
     created_at timestamp [not null]
     updated_at timestamp [not null]
 

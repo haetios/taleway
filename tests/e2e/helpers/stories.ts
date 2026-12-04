@@ -7,7 +7,7 @@
 
 import { expect, type APIRequestContext, type PlaywrightWorkerArgs, type TestInfo } from "@playwright/test"
 import { loginWith } from "./auth"
-import { publishableGraph } from "../../helpers/story-graph"
+import { publishableGraph, type Json } from "../../helpers/story-graph"
 
 export interface Author {
     username: string
@@ -36,13 +36,13 @@ export async function createAuthor(playwright: PlaywrightWorkerArgs["playwright"
 }
 
 /**
- * Crée une histoire puis lui applique `fields` (par défaut : publiée).
- * Passer `{ status: "draft" }` pour un brouillon.
+ * Crée une histoire puis lui applique `fields` (par défaut : publiée, graphe publiable minimal).
+ * Passer `{ status: "draft" }` pour un brouillon, `graph` pour un autre graphe (ex. lecteur : `readerGraph()`), `blurb` pour le résumé.
  */
 export async function createStory(
     author: Author,
     title: string,
-    fields: { status?: "draft" | "published"; category?: Category; coverUrl?: string } = {},
+    fields: { status?: "draft" | "published"; category?: Category; coverUrl?: string; graph?: Json; blurb?: string } = {},
 ): Promise<CreatedStory> {
     const created = await author.api.post("/api/story", { data: { title } })
     expect(created.status(), `POST /api/story « ${title} »`).toBe(201)

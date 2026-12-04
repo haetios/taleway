@@ -1,3 +1,4 @@
+import { authHref } from "@/lib/auth-next"
 import type { Metadata } from "next"
 import { Suspense } from "react"
 import { StudioEditor } from "@/components/studio/canvas/StudioEditor"
@@ -26,7 +27,7 @@ async function Canvas({ params }: { params: PageProps<"/studio/[slug]">["params"
     // getCurrentUser appelle connection() : lecture au moment de la requête (erreur n°25)
     const user = await getCurrentUser()
     if (!user?.username) {
-        return <Message text="Connecte-toi pour écrire tes histoires." action={<Button icon="arrow-right" href="/auth">Se connecter</Button>} />
+        return <Message text="Connecte-toi pour écrire tes histoires." action={<Button icon="arrow-right" href={authHref(`/studio/${slug}`)}>Se connecter</Button>} />
     }
 
     const story = await getStudioStory(user.id, decodeURIComponent(slug))

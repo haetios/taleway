@@ -1,3 +1,4 @@
+import { AUTH_NEXT_COOKIE, safeNext } from "@/lib/auth-next";
 import { authError, getSupabaseServerClient } from "@/lib/supabase";
 import { oauthProviderRule } from "@/validations/rules";
 import { isAuthApiError } from "@supabase/supabase-js";
@@ -10,8 +11,9 @@ import { NextRequest, NextResponse } from "next/server";
  *
  * GET /api/auth/oauth/discord → 302 Location: https://discord.com/oauth2/authorize?...
  * GET /api/auth/callback?code=... (retour du provider) échange le code.
+ * `?next=/chemin` (retour après connexion, ADR 0041) : gardé dans un cookie le temps de l'aller-retour.
  */
-export async function GET(_: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params
 
   // Vérification format
@@ -59,5 +61,10 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ provid
 
   // Les cookies posés via cookies().set pendant l'appel (verifier PKCE)
   // sont automatiquement joints à cette réponse sortante par Next.
-  return NextResponse.redirect(data.url)
+  const response = NextResponse.redirect(data.url)
+  const next = safeNext(request.nextUrl.searchParams.get("next"))
+  if (next) {
+    response.cookies.set(AUTH_NEXT_COOKIE, next, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600, secure: process.env.NODE_ENV === "production" })
+  }
+  return response
 }

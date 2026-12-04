@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { api, type ApiResult } from "@/lib/api-client"
+import { safeNext } from "@/lib/auth-next"
 import { emailRule } from "@/validations/rules/email"
 import { usernameRule } from "@/validations/rules/username"
 import { Button } from "@/components/ui/Button"
@@ -23,6 +24,7 @@ const LEGAL_LINK = 'underline underline-offset-2 hover:text-foreground'
  *   email → POST /api/auth (envoi du code) → code → POST /api/auth/verify (session)
  *   → GET /api/profile/settings : 200 = profil existant (accueil), 404 = pseudo → POST /api/auth/profile.
  * OAuth : /api/auth/oauth/[provider] → provider → /api/auth/callback → /auth (même vérification du profil).
+ * `?next=/chemin` (ADR 0041) : page où revenir après connexion ou création du pseudo (sinon l'accueil).
  */
 
 type Step = 'loading' | 'email' | 'code' | 'profile'
@@ -69,6 +71,9 @@ export function AuthFlow() {
     /** Incrémenté pour remonter l'OTP (vidé + focus) après un code refusé */
     const [otpKey, setOtpKey] = useState(0)
 
+    // Retour après connexion (ADR 0041) : `?next=` validé, lu au montage avec `?error=` (navigateur seulement)
+    const returnToRef = useRef<string | null>(null)
+
     const goTo = useCallback((next: Step) => {
         setStep(next)
         setAlert(null)
@@ -77,7 +82,7 @@ export function AuthFlow() {
 
     const finish = useCallback((message: string) => {
         toast({ tone: 'success', title: message })
-        router.replace('/')
+        router.replace(returnToRef.current ?? '/')
         router.refresh()
     }, [router, toast])
 
@@ -86,7 +91,7 @@ export function AuthFlow() {
         const result = await api<{ username: string }>('/profile/settings')
         if (result.ok) {
             if (fromLogin) finish(`Bon retour, @${result.data?.username} !`)
-            else router.replace('/')
+            else router.replace(returnToRef.current ?? '/')
             return
         }
         if (result.status === 404) return goTo('profile')
@@ -100,8 +105,12 @@ export function AuthFlow() {
     const oauthErrorRef = useRef<string | null | undefined>(undefined)
     useEffect(() => {
         if (oauthErrorRef.current === undefined) {
-            oauthErrorRef.current = new URLSearchParams(window.location.search).get('error')
-            if (oauthErrorRef.current) window.history.replaceState(null, '', '/auth')
+            const params = new URLSearchParams(window.location.search)
+            oauthErrorRef.current = params.get('error')
+            returnToRef.current = safeNext(params.get('next'))
+            // URL nettoyée de l'erreur, `next` gardé (un rechargement suit toujours le même retour)
+            const returnTo = returnToRef.current
+            if (oauthErrorRef.current) window.history.replaceState(null, '', returnTo ? `/auth?next=${encodeURIComponent(returnTo)}` : '/auth')
         }
         const oauthError = oauthErrorRef.current
 
@@ -200,7 +209,9 @@ export function AuthFlow() {
         setPending(provider)
         // Navigation complète (pas le routeur client) : la route handler répond par une redirection
         // vers le provider, qui pose le cookie PKCE au passage
-        window.location.assign(new URL(`/api/auth/oauth/${provider}`, window.location.origin))
+        const url = new URL(`/api/auth/oauth/${provider}`, window.location.origin)
+        if (returnToRef.current) url.searchParams.set('next', returnToRef.current)
+        window.location.assign(url)
     }
 
     // --- RENDU ---
