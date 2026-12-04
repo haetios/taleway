@@ -1,48 +1,22 @@
 'use client'
 
 import Link from "next/link"
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/Button"
-import { Segmented } from "@/components/ui/Choice"
-import { Badge } from "@/components/ui/Feedback"
 import { Icon } from "@/components/ui/Icon"
 import { useToast } from "@/components/ui/Toast"
 import { api } from "@/lib/api-client"
 import { authHref } from "@/lib/auth-next"
-import { cn } from "@/lib/cn"
 import { READ_CONFLICT } from "@/lib/reading-errors"
-import type { ReaderBlock, ReaderPage } from "@/services/reading"
-import { END_KIND_LABELS } from "@/story/format"
+import type { ReaderPage } from "@/story/reader-view"
+import { EndView, loadLocal, PageView, ReaderBar, storeLocal, useChoiceKeys, useReaderPreferences } from "./parts"
 import { useReaderSound } from "./useReaderSound"
 
 /** Ce que la page du lecteur sait de l'histoire (jamais le graphe). */
 export type ReaderStory = { slug: string, title: string, blurb: string | null, coverUrl: string | null }
 
-type TextSize = 'sm' | 'md' | 'lg'
-const TEXT_SIZES: Record<TextSize, string> = { sm: '16.5px', md: '18.5px', lg: '21px' }
-
-/** Préférences et progression gardées sur l'appareil. */
-const TEXT_SIZE_KEY = 'taleway-reader-text-size'
-const MUTED_KEY = 'taleway-reader-muted'
 /** Jeton d'état chiffré du lecteur sans compte, par histoire (ADR 0040) */
 const tokenKey = (slug: string) => `taleway-reading:${slug}`
-
-function load(key: string): string | null {
-    try {
-        return localStorage.getItem(key)
-    } catch {
-        return null
-    }
-}
-
-function store(key: string, value: string | null) {
-    try {
-        if (value === null) localStorage.removeItem(key)
-        else localStorage.setItem(key, value)
-    } catch {
-        // stockage indisponible (navigation privée…) : la lecture continue sans mémoire locale
-    }
-}
 
 const noopSubscribe = () => () => { }
 
@@ -66,24 +40,20 @@ function ReaderScreen({ story, initialPage, signedIn }: { story: ReaderStory, in
     const [pageKey, setPageKey] = useState(0)
     const [pending, setPending] = useState(false)
     // Progression du navigateur à reprendre (sans compte) ou à faire adopter par le compte (juste après connexion)
-    const [resuming, setResuming] = useState(() => !initialPage && load(tokenKey(story.slug)) !== null)
-    const [textSize, setTextSize] = useState<TextSize>(() => {
-        const saved = load(TEXT_SIZE_KEY)
-        return saved === 'sm' || saved === 'lg' ? saved : 'md'
-    })
-    const [muted, setMuted] = useState(() => load(MUTED_KEY) === '1')
+    const [resuming, setResuming] = useState(() => !initialPage && loadLocal(tokenKey(story.slug)) !== null)
+    const { textSize, muted, changeTextSize, toggleMuted } = useReaderPreferences()
 
     useReaderSound(page?.node.blocks ?? null, pageKey, muted)
 
     /** Une étape de lecture auprès du serveur (sans toucher à l'affichage). */
     const request = useCallback((body: { choice?: string, restart?: true }) => {
-        const state = load(tokenKey(story.slug))
+        const state = loadLocal(tokenKey(story.slug))
         return api<ReaderPage>(`/read/${story.slug}`, { method: 'POST', body: { ...body, ...(state ? { state } : {}) } })
     }, [story.slug])
 
     /** Affiche une page reçue et garde la progression (sans compte) ; connecté, le serveur a le marque-page. */
     const show = useCallback((next: ReaderPage) => {
-        store(tokenKey(story.slug), signedIn ? null : next.state)
+        storeLocal(tokenKey(story.slug), signedIn ? null : next.state)
         setPage(next)
         setPageKey((key) => key + 1)
         window.scrollTo({ top: 0 })
@@ -107,7 +77,7 @@ function ReaderScreen({ story, initialPage, signedIn }: { story: ReaderStory, in
     }, [request, resuming, show])
 
     // Connecté avec un marque-page : la progression locale éventuelle est périmée (celle du compte gagne)
-    useEffect(() => { if (signedIn && initialPage) store(tokenKey(story.slug), null) }, [initialPage, signedIn, story.slug])
+    useEffect(() => { if (signedIn && initialPage) storeLocal(tokenKey(story.slug), null) }, [initialPage, signedIn, story.slug])
 
     const act = useCallback(async (body: { choice?: string, restart?: true }) => {
         if (pending) return
@@ -130,42 +100,21 @@ function ReaderScreen({ story, initialPage, signedIn }: { story: ReaderStory, in
         toast({ tone: 'danger', title: 'Connexion perdue, réessaie.' })
     }, [pending, read, toast])
 
-    // Touches 1–9 : choix de ce numéro (un choix verrouillé garde son numéro, sa touche ne fait rien)
-    const pick = useRef<(index: number) => void>(() => { })
-    useEffect(() => {
-        pick.current = (index) => {
-            const choice = page?.choices[index]
-            if (choice?.status === 'available') act({ choice: choice.id })
-        }
-    })
-    useEffect(() => {
-        const onKeyDown = (event: KeyboardEvent) => {
-            const target = event.target as HTMLElement | null
-            if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return
-            if (event.ctrlKey || event.metaKey || event.altKey) return
-            if (/^[1-9]$/.test(event.key)) pick.current(Number(event.key) - 1)
-        }
-        window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-    }, [])
-
-    const changeTextSize = (size: TextSize) => {
-        setTextSize(size)
-        store(TEXT_SIZE_KEY, size)
-    }
-    const toggleMuted = () => {
-        setMuted((current) => {
-            store(MUTED_KEY, current ? '0' : '1')
-            return !current
-        })
-    }
+    useChoiceKeys(page, (choice) => act({ choice }))
 
     return (
         <div className="min-h-dvh bg-background text-foreground">
             <ReaderBar
-                story={story}
+                title={story.title}
                 page={page}
-                signedIn={signedIn}
+                back={<Button variant="ghost" size="sm" icon="arrow-left" href="/" aria-label="Retour" />}
+                extra={signedIn
+                    ? page && (
+                        <span className="inline-flex items-center gap-1 text-xs text-success">
+                            <Icon name="cloud-check" size={14} /> Sauvegardé
+                        </span>
+                    )
+                    : <DeviceProgress slug={story.slug} />}
                 textSize={textSize}
                 onTextSize={changeTextSize}
                 muted={muted}
@@ -176,75 +125,23 @@ function ReaderScreen({ story, initialPage, signedIn }: { story: ReaderStory, in
                     {resuming ? null : !page
                         ? <TitleScreen story={story} signedIn={signedIn} pending={pending} onStart={() => act({})} />
                         : page.node.type === 'end'
-                            ? <EndView key={pageKey} page={page} textSize={textSize} pending={pending} onRestart={() => act({ restart: true })} />
+                            ? (
+                                <EndView
+                                    key={pageKey}
+                                    page={page}
+                                    textSize={textSize}
+                                    actions={(
+                                        <>
+                                            <Button icon="repeat" loading={pending} onClick={() => act({ restart: true })}>Recommencer</Button>
+                                            <Button variant="secondary" icon="compass" href="/">Autres histoires</Button>
+                                        </>
+                                    )}
+                                />
+                            )
                             : <PageView key={pageKey} page={page} textSize={textSize} pending={pending} onChoose={(choice) => act({ choice })} />}
                 </div>
             </main>
         </div>
-    )
-}
-
-// ----------------------------------------------------------------- Barre
-
-function ReaderBar(
-    { story, page, signedIn, textSize, onTextSize, muted, onToggleMuted }:
-    {
-        story: ReaderStory
-        page: ReaderPage | null
-        signedIn: boolean
-        textSize: TextSize
-        onTextSize: (size: TextSize) => void
-        muted: boolean
-        onToggleMuted: () => void
-    }
-) {
-    return (
-        <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur-md">
-            <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:px-4">
-                <Button variant="ghost" size="sm" icon="arrow-left" href="/" aria-label="Retour" />
-                <div className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-sm font-semibold">{story.title}</span>
-                    {/* Sous-titre : titre de la page seulement si l'auteur l'affiche (toujours pour une fin) */}
-                    {page?.node.title && <span className="truncate text-xs text-muted">{page.node.title}</span>}
-                </div>
-                {page && page.variables.length > 0 && (
-                    <ul aria-label="Variables" className="flex flex-wrap items-center gap-1.5">
-                        {page.variables.map((variable) => (
-                            <li key={variable.name}>
-                                <Badge tone="primary"><span className="font-mono">{variable.name}</span> {variable.value}</Badge>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                    <Segmented<TextSize>
-                        label="Taille du texte"
-                        value={textSize}
-                        onChange={onTextSize}
-                        options={[
-                            { value: 'sm', label: <span className="text-xs" aria-label="Petite">A</span> },
-                            { value: 'md', label: <span className="text-sm" aria-label="Moyenne">A</span> },
-                            { value: 'lg', label: <span className="text-base" aria-label="Grande">A</span> },
-                        ]}
-                    />
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={muted ? 'volume-x' : 'volume-2'}
-                        aria-pressed={muted}
-                        aria-label={muted ? 'Activer le son' : 'Couper le son'}
-                        onClick={onToggleMuted}
-                    />
-                    {signedIn
-                        ? page && (
-                            <span className="inline-flex items-center gap-1 text-xs text-success">
-                                <Icon name="cloud-check" size={14} /> Sauvegardé
-                            </span>
-                        )
-                        : <DeviceProgress slug={story.slug} />}
-                </div>
-            </div>
-        </header>
     )
 }
 
@@ -281,87 +178,4 @@ function TitleScreen({ story, signedIn, pending, onStart }: { story: ReaderStory
             {!signedIn && <DeviceProgress slug={story.slug} />}
         </div>
     )
-}
-
-function Blocks({ blocks, textSize }: { blocks: ReaderBlock[], textSize: TextSize }) {
-    return (
-        <div className="flex flex-col gap-5 font-serif leading-[1.75]" style={{ fontSize: TEXT_SIZES[textSize] } as CSSProperties}>
-            {blocks.map((block, index) => {
-                if (block.type === 'text') return <p key={index} className="whitespace-pre-wrap">{block.text}</p>
-                if (block.type === 'image') {
-                    return (
-                        <figure key={index} className="overflow-hidden rounded-lg border border-border bg-surface-2">
-                            {/* eslint-disable-next-line @next/next/no-img-element -- médias de Supabase Storage */}
-                            <img src={block.url} alt={block.alt} className="w-full object-cover" />
-                        </figure>
-                    )
-                }
-                return null // sons : joués par useReaderSound, rien à afficher
-            })}
-        </div>
-    )
-}
-
-function PageView(
-    { page, textSize, pending, onChoose }:
-    { page: ReaderPage, textSize: TextSize, pending: boolean, onChoose: (choice: string) => void }
-) {
-    return (
-        <article>
-            {page.node.title && <h2 className="mb-6 font-serif text-[28px]">{page.node.title}</h2>}
-            <Blocks blocks={page.node.blocks} textSize={textSize} />
-            <ol className="mt-10 flex flex-col gap-2.5" aria-label="Choix">
-                {page.choices.map((choice, index) => {
-                    const available = choice.status === 'available'
-                    return (
-                        <li key={choice.id}>
-                            <button
-                                type="button"
-                                disabled={!available || pending}
-                                onClick={() => onChoose(choice.id)}
-                                className={cn(
-                                    'group flex w-full items-center gap-3 rounded-md border bg-surface px-4 py-3 text-left transition-[border-color,background-color] duration-150',
-                                    available
-                                        ? 'cursor-pointer border-border-strong hover:border-primary hover:bg-primary-soft'
-                                        : 'cursor-not-allowed border-dashed border-border-strong opacity-55',
-                                )}
-                            >
-                                <span className="grid size-6 shrink-0 place-items-center rounded-sm border border-border-strong bg-surface-2 font-mono text-xs text-muted">
-                                    {index < 9 ? index + 1 : ''}
-                                </span>
-                                <span className="flex min-w-0 flex-1 flex-col">
-                                    <span className="font-medium">{choice.label}</span>
-                                    {choice.reason && <span className="text-xs text-muted">Nécessite {choice.reason}</span>}
-                                </span>
-                                {available
-                                    ? <Icon name="arrow-right" size={16} className="shrink-0 text-primary-text opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
-                                    : <Icon name="lock" size={14} className="shrink-0 text-muted" />}
-                            </button>
-                        </li>
-                    )
-                })}
-            </ol>
-        </article>
-    )
-}
-
-const END_TONES = { victory: 'success', defeat: 'danger', neutral: 'neutral', secret: 'accent' } as const
-
-function EndView({ page, textSize, pending, onRestart }: { page: ReaderPage, textSize: TextSize, pending: boolean, onRestart: () => void }) {
-    const kind = page.node.kind ?? 'neutral'
-    return (
-        <article>
-            <Badge tone={END_TONES[kind]}>Fin · {END_KIND_LABELS[kind]}</Badge>
-            <h2 className="mt-3 mb-6 font-serif text-[28px]">{page.node.title}</h2>
-            <Blocks blocks={page.node.blocks} textSize={textSize} />
-            <Actions>
-                <Button icon="repeat" loading={pending} onClick={onRestart}>Recommencer</Button>
-                <Button variant="secondary" icon="compass" href="/">Autres histoires</Button>
-            </Actions>
-        </article>
-    )
-}
-
-function Actions({ children }: { children: ReactNode }) {
-    return <div className="mt-10 flex flex-wrap gap-2.5">{children}</div>
 }

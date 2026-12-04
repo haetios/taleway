@@ -23,6 +23,8 @@ export type PanelActions = {
     clearFocusEdge: () => void
     /** « Nouvelle page » : outil de placement actif, la page posée sera reliée depuis `sourceId` */
     placePageFrom: (sourceId: string) => void
+    /** « Tester d'ici » (ADR 0042) : ouvre le test sur ce nœud (Début = depuis le début) */
+    testFrom: (nodeId: string) => void
     /** Noms de variables en cours de saisie mais invalides (le graphe garde le dernier nom valide) */
     nameDrafts: Record<string, string>
     setNameDraft: (variableId: string, draft: string | null) => void

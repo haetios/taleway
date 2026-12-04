@@ -3,9 +3,9 @@ import { db } from "@/db"
 import { bookmarks, stories, StoryStatus, storyMedia } from "@/db/schema"
 import { sealReadingState, openReadingState } from "@/lib/reading-token"
 import { choicesFor, choose, resumeReading, startReading, type ReadingState } from "@/story/engine"
-import type { Block, EndKind, StoryGraph } from "@/story/format"
+import type { StoryGraph } from "@/story/format"
+import { readerView, type ReaderPage } from "@/story/reader-view"
 import { storyGraphSchema } from "@/story/schema"
-import { formatVariableValue, renderText } from "@/story/text"
 import type { ReadSchema } from "@/validations/schemas/read"
 import { mediaPublicUrl } from "./story-media"
 
@@ -16,20 +16,7 @@ import { mediaPublicUrl } from "./story-media"
  * voyage dans un jeton chiffré (`@/lib/reading-token`).
  */
 
-export type ReaderBlock =
-    | { type: 'text', text: string }
-    | { type: 'image', url: string, alt: string }
-    | { type: 'sound', url: string, mode: 'effect' | 'ambience', loop: boolean }
-    | { type: 'stop-ambience' }
-
-export type ReaderPage = {
-    node: { id: string, type: 'page' | 'end', title: string | null, kind: EndKind | null, blocks: ReaderBlock[] }
-    choices: { id: string, label: string, status: 'available' | 'locked', reason: string | null }[]
-    /** Variables visibles, valeur formatée (« oui » / « non » pour un booléen) */
-    variables: { name: string, value: string }[]
-    /** Jeton chiffré de l’état : sans compte seulement */
-    state: string | null
-}
+export type { ReaderBlock, ReaderPage } from "@/story/reader-view"
 
 /** Histoire publiée telle que la page du lecteur en a besoin ; `graph` null si le graphe stocké est illisible. */
 export type ReadableStory = {
@@ -77,39 +64,9 @@ async function mediaIndex(storyId: number): Promise<MediaIndex> {
     return new Map(rows.map((row) => [row.id, { kind: row.kind, url: mediaPublicUrl(row.path) }]))
 }
 
-function readerBlock(block: Block, graph: StoryGraph, state: ReadingState, media: MediaIndex): ReaderBlock | null {
-    switch (block.type) {
-        case 'text': return { type: 'text', text: renderText(block.text, graph.variables, state.variables) }
-        case 'stop-ambience': return { type: 'stop-ambience' }
-        case 'image': {
-            const file = media.get(block.media)
-            return file?.kind === 'image' ? { type: 'image', url: file.url, alt: block.alt } : null
-        }
-        case 'sound': {
-            const file = media.get(block.media)
-            return file?.kind === 'sound' ? { type: 'sound', url: file.url, mode: block.mode, loop: block.loop } : null
-        }
-    }
-}
-
-/** Vue de la page courante (seulement ce que le lecteur voit). */
+/** Vue de la page courante (seulement ce que le lecteur voit) ; jeton joint pour un lecteur sans compte. */
 function readerPage(graph: StoryGraph, state: ReadingState, media: MediaIndex, token: string | null): ReaderPage {
-    const node = graph.nodes.find((candidate) => candidate.id === state.nodeId)
-    if (node?.type !== 'page' && node?.type !== 'end') throw new Error(`Nœud illisible : ${state.nodeId}`)
-    return {
-        node: {
-            id: node.id,
-            type: node.type,
-            title: node.type === 'end' || node.data.showTitle ? node.data.title : null,
-            kind: node.type === 'end' ? node.data.kind : null,
-            blocks: node.data.blocks.flatMap((block) => readerBlock(block, graph, state, media) ?? []),
-        },
-        choices: choicesFor(graph, state).map(({ edge, status, reason }) => ({ id: edge.id, label: edge.data.label, status, reason })),
-        variables: graph.variables
-            .filter((variable) => variable.visible)
-            .map((variable) => ({ name: variable.name, value: formatVariableValue(state.variables[variable.id], variable.type) })),
-        state: token,
-    }
+    return { ...readerView(graph, state, (id) => media.get(id)), state: token }
 }
 
 async function savedState(profileId: string, storyId: number): Promise<unknown> {

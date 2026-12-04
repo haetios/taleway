@@ -17,11 +17,14 @@ export type ReadingState = {
     taken: string[]
 }
 
-/** Choix de la page courante tel que le lecteur le voit. Les choix masqués non remplis n'apparaissent pas. */
+/**
+ * Choix de la page courante tel que le lecteur le voit. Un choix masqué non rempli n'apparaît pas, sauf en mode
+ * debug de l'auteur (`hidden`, ADR 0042).
+ */
 export type ChoiceView = {
     edge: ChoiceEdge
-    status: 'available' | 'locked'
-    /** Condition lisible d'un choix verrouillé (« courage ≥ 2 et lanterne ») ; null s'il est disponible */
+    status: 'available' | 'locked' | 'hidden'
+    /** Condition lisible d'un choix verrouillé ou masqué (« courage ≥ 2 et lanterne ») ; null s'il est disponible */
     reason: string | null
 }
 
@@ -32,7 +35,8 @@ const nodeById = (graph: StoryGraph, id: string): StoryNode | undefined => graph
 
 const isReadable = (node: StoryNode | undefined) => node?.type === 'page' || node?.type === 'end'
 
-function initialValues(graph: StoryGraph): ReadingValues {
+/** Valeurs initiales des variables (début de lecture, « Tester d'ici »). */
+export function initialValues(graph: StoryGraph): ReadingValues {
     return Object.fromEntries(graph.variables.map((variable) => [variable.id, variable.initial]))
 }
 
@@ -103,16 +107,20 @@ export function startReading(graph: StoryGraph): ReadingState | null {
     return nodeId ? { nodeId, variables, taken: [] } : null
 }
 
-/** Choix de la page courante, dans l'ordre : masqués non remplis et uniques déjà pris exclus. */
-export function choicesFor(graph: StoryGraph, state: ReadingState): ChoiceView[] {
+/**
+ * Choix de la page courante, dans l'ordre : uniques déjà pris exclus ; masqués non remplis exclus, sauf en
+ * `debug` (rendus `hidden`, jamais disponibles).
+ */
+export function choicesFor(graph: StoryGraph, state: ReadingState, { debug = false }: { debug?: boolean } = {}): ChoiceView[] {
     return graph.edges
         .filter((edge): edge is ChoiceEdge => edge.type === 'choice' && edge.source === state.nodeId)
         .sort(byOrder)
         .filter((edge) => !(edge.data.once && state.taken.includes(edge.id)))
         .flatMap((edge): ChoiceView[] => {
             if (evaluate(edge.data.conditions, state.variables)) return [{ edge, status: 'available', reason: null }]
-            if (edge.data.whenUnmet === 'hidden') return []
-            return [{ edge, status: 'locked', reason: describeConditions(edge.data.conditions, graph.variables) }]
+            const reason = describeConditions(edge.data.conditions, graph.variables)
+            if (edge.data.whenUnmet === 'hidden') return debug ? [{ edge, status: 'hidden', reason }] : []
+            return [{ edge, status: 'locked', reason }]
         })
 }
 
@@ -124,6 +132,16 @@ export function choose(graph: StoryGraph, state: ReadingState, edgeId: string): 
     const nodeId = settle(graph, view.edge.target, variables)
     if (!nodeId) return null
     return { nodeId, variables, taken: view.edge.data.once ? [...state.taken, view.edge.id] : [...state.taken] }
+}
+
+/**
+ * Mode debug (ADR 0042) : va au nœud `nodeId` en gardant variables et choix uniques pris ; un Début ou un
+ * aiguillage est traversé avec les valeurs actuelles. `null` si le nœud n'existe pas, est une note ou ne mène à
+ * aucune page.
+ */
+export function jumpTo(graph: StoryGraph, state: ReadingState, nodeId: string): ReadingState | null {
+    const target = settle(graph, nodeId, state.variables)
+    return target ? { nodeId: target, variables: { ...state.variables }, taken: [...state.taken] } : null
 }
 
 const VALUE_TYPES = { number: 'number', boolean: 'boolean', text: 'string' } as const

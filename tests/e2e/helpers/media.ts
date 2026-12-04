@@ -4,24 +4,37 @@
  * (sélecteur de fichiers déclenché par le bouton « Téléverser »).
  */
 
-import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test"
+import { expect, type APIRequestContext, type APIResponse, type Locator, type Page } from "@playwright/test"
 
 export type MediaFile = { name: string; mime: string; bytes: Uint8Array }
 export type SeededMedia = { id: string; name: string; url: string }
+
+/** Statut et `detail` (ou corps brut) d'une réponse : message d'échec parlant quand un envoi de fixture est refusé. */
+async function failure(response: APIResponse): Promise<string> {
+    const body = await response.text().catch(() => "")
+    let detail = body
+    try {
+        const json = JSON.parse(body) as { detail?: unknown; error?: { detail?: unknown } }
+        detail = String(json.detail ?? json.error?.detail ?? body)
+    } catch {
+        // corps non JSON : texte brut
+    }
+    return `${response.status()} ${detail.slice(0, 300)}`
+}
 
 /** Média de fixture, disponible (validé) dans la médiathèque de l'histoire `slug`. */
 export async function seedMedia(request: APIRequestContext, slug: string, file: MediaFile): Promise<SeededMedia> {
     const reserved = await request.post(`/api/story/${slug}/media`, {
         data: { name: file.name, mime: file.mime, size: file.bytes.length },
     })
-    expect(reserved.status(), `POST /api/story/${slug}/media « ${file.name} »`).toBe(201)
+    expect(reserved.status(), `POST /api/story/${slug}/media « ${file.name} » → ${await failure(reserved)}`).toBe(201)
     const { id, uploadUrl, mime } = (await reserved.json()).data as { id: string; uploadUrl: string; mime: string }
 
     const sent = await request.put(uploadUrl, { headers: { "Content-Type": mime }, data: Buffer.from(file.bytes) })
-    expect(sent.ok(), `PUT ${uploadUrl} → ${sent.status()}`).toBe(true)
+    expect(sent.ok(), `PUT ${uploadUrl} → ${await failure(sent)}`).toBe(true)
 
     const ready = await request.put(`/api/story/${slug}/media/${id}`, { data: { status: "ready" } })
-    expect(ready.status(), `PUT /api/story/${slug}/media/${id}`).toBe(200)
+    expect(ready.status(), `PUT /api/story/${slug}/media/${id} → ${await failure(ready)}`).toBe(200)
     return { id, name: file.name, url: (await ready.json()).data.url as string }
 }
 

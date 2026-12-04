@@ -11,7 +11,8 @@ src/story/
   create.ts        createStoryGraph() : graphe d'une nouvelle histoire (Début seul)
   diagnostics.ts   diagnose(graph) / isPublishable(graph) : alertes bloquantes pour la publication
   media.ts         mediaUsage(graph) (blocs par média) / removeMedia(graph, mediaId) : médias des blocs
-  engine.ts        startReading / choicesFor / choose / resumeReading : moteur de lecture (voir « Lecture »)
+  engine.ts        startReading / choicesFor / choose / resumeReading / jumpTo : moteur de lecture (voir « Lecture »)
+  reader-view.ts   readerView : page vue par le lecteur (serveur de /api/read et « Tester » du studio)
   text.ts          {{nom}} / {{si}} : coloration, erreurs, renderText (texte vu par le lecteur)
   (à venir)        twine/ (import Twine, voir plus bas)
 ```
@@ -160,6 +161,13 @@ Le moteur tourne **côté serveur** (`POST /api/read/{slug}`) : le lecteur ne re
 - `resumeReading(graph, sauvegarde)` : reprise sur un graphe modifié depuis — `null` si la forme est invalide ou le
   nœud n'est plus une page / fin ; variable disparue retirée, nouvelle ou de mauvais type → valeur initiale ; choix
   uniques inconnus retirés.
+- `jumpTo(graph, état, nœud)` (mode debug, ADR 0042) : va au nœud en gardant valeurs et choix uniques pris ;
+  Début / aiguillage traversés avec les valeurs actuelles ; `null` si inconnu, note ou sans issue.
+- `choicesFor(graph, état, { debug: true })` : les choix masqués non remplis apparaissent (`hidden`, avec la
+  condition) ; `choose` les refuse toujours.
+- `readerView(graph, état, médias, { debug })` (`reader-view.ts`) : la page vue par le lecteur (`ReaderPage` de
+  `docs/API.yml`) — titre si `showTitle` (toujours pour une fin), texte calculé, médias absents retirés, variables
+  visibles. Même fonction pour `POST /api/read` (serveur) et « Tester » (navigateur de l'auteur, graphe du canevas).
 - `renderText` : `{{nom}}` → valeur (booléen « oui » / « non ») ; `{{si}}` évalués, seule la branche retenue reste ;
   `\{{` → `{{`. Bloc en erreur (impossible une fois publié) → toutes ses expressions retirées.
 

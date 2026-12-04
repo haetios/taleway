@@ -22,6 +22,7 @@ import { MediaContext, useMediaLibrary } from "../panel/media"
 import type { Selection } from "../panel/ElementPanel"
 import { SidePanel, type PanelTab } from "../panel/SidePanel"
 import { variableNameError } from "../panel/VariablesPanel"
+import { StoryTester, type TestStart } from "../test/StoryTester"
 import { CanvasContext, type CanvasContextValue, type CanvasTarget } from "./context"
 import { ContextMenu } from "./ContextMenu"
 import { DIAGNOSTIC_LABELS } from "./diagnostic-labels"
@@ -98,6 +99,12 @@ function Editor(
     const [menu, setMenu] = useState<ContextMenuState | null>(null)
     /** Demande de focus sur le premier champ du panneau (incrémentée à chaque double-clic) */
     const [focusRequest, setFocusRequest] = useState(0)
+    /** Test en cours (ADR 0042) : graphe figé au clic (modifications non enregistrées comprises) et point de départ */
+    const [testing, setTesting] = useState<(TestStart & { graph: StoryGraph }) | null>(null)
+    const testingRef = useRef(false)
+    useEffect(() => {
+        testingRef.current = testing !== null
+    })
 
     const graph = useMemo(() => toGraph({ ...initialGraph, variables }, nodes, edges), [initialGraph, variables, nodes, edges])
     const latestGraph = useRef(graph)
@@ -306,7 +313,8 @@ function Editor(
     })
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (isTyping(event.target)) return
+            // Test ouvert par-dessus le canevas : ses touches (1–9, Échap…) ne pilotent pas l'éditeur
+            if (testingRef.current || isTyping(event.target)) return
             const key = event.key.toLowerCase()
             if ((event.ctrlKey || event.metaKey) && (key === 'z' || key === 'y')) {
                 event.preventDefault()
@@ -358,6 +366,7 @@ function Editor(
         focusEdgeId,
         clearFocusEdge: () => setFocusEdgeId(null),
         placePageFrom: (sourceId) => setPlacing({ type: 'page', from: sourceId }),
+        testFrom: (nodeId) => setTesting({ from: nodeId, graph }),
         nameDrafts,
         setNameDraft: (variableId, draft) => setNameDrafts((current) => {
             const rest = Object.fromEntries(Object.entries(current).filter(([id]) => id !== variableId))
@@ -404,6 +413,8 @@ function Editor(
                         <SaveStatus state={autosave.state} error={autosave.error} savedAt={autosave.savedAt} onRetry={autosave.retry} />
                     </div>
                     <div className="ml-auto flex items-center gap-1.5">
+                        <Button variant="secondary" size="sm" icon="play" onClick={() => setTesting({ from: null, graph })}>Tester</Button>
+                        <span className="mx-1 h-5.5 w-px bg-border" />
                         <Tooltip content="Annuler" shortcut="Ctrl Z" side="bottom">
                             <Button variant="ghost" size="sm" icon="undo-2" aria-label="Annuler" disabled={!history.canUndo} onClick={history.undo} />
                         </Tooltip>
@@ -447,7 +458,7 @@ function Editor(
                             onPaneContextMenu={openPaneMenu}
                             onNodeContextMenu={(event, node) => openMenu(event, { kind: 'node', id: node.id })}
                             onEdgeContextMenu={(event, edge) => openMenu(event, { kind: 'edge', id: edge.id })}
-                            deleteKeyCode={['Delete', 'Backspace']}
+                            deleteKeyCode={testing ? null : ['Delete', 'Backspace']}
                             // Souris (ADR 0028) : clic = sélection (Maj + clic = multiple), glisser dans le vide = sélection
                             // par zone, clic molette glissé ou Espace + glisser = déplacer, molette = zoom, double-clic = panneau
                             selectionOnDrag
@@ -566,6 +577,23 @@ function Editor(
                     </PanelContext.Provider>
                 </div>
             </div>
+
+            {testing && (
+                <StoryTester
+                    title={title}
+                    graph={testing.graph}
+                    media={media.items}
+                    start={testing}
+                    onClose={(nodeId) => {
+                        setTesting(null)
+                        // « Éditer » : le nœud courant du test est sélectionné et ouvert dans le panneau
+                        if (nodeId && nodes.some((node) => node.id === nodeId)) {
+                            selectNode(nodeId)
+                            setCollapsed(false)
+                        }
+                    }}
+                />
+            )}
         </CanvasContext.Provider>
     )
 }

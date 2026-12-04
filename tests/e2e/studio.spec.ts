@@ -120,6 +120,17 @@ test.describe("Studio — Mes histoires (/studio)", () => {
         expect(titles[1]).toContain(draft)
     })
 
+    // Test issu de l'ancien coming-soon.spec.ts (pages « Bientôt » : plus aucune) : le lien d'en-tête du site mène ici.
+    test("« Créer une histoire » du header mène à « Mes histoires » (/studio)", async ({ page }) => {
+        await page.goto("/")
+        const create = page.getByRole("banner").getByRole("link", { name: "Créer une histoire" }).filter({ visible: true })
+
+        await create.click()
+
+        await expect(page).toHaveURL((url) => url.pathname === "/studio")
+        await expect(h1(page)).toBeVisible()
+    })
+
     test("« Nouvelle histoire » : titre → « Créer » crée l'histoire et ouvre son canevas avec le seul Début", async ({ page }) => {
         await login(page)
         const title = `Nouvelle ${runId()}`

@@ -52,3 +52,4 @@ Les ADR 0001 à 0006 (octobre 2026) ont été reconstitués a posteriori depuis 
 | [0039](0039-studio-medias.md) | Studio : médias (images et sons téléversés, médiathèque, ambiance) | 2026-12-04 | Acceptée |
 | [0040](0040-lecteur-production.md) | Lecteur de production : moteur côté serveur, lecture sans compte, reprise directe | 2026-12-04 | Acceptée |
 | [0041](0041-retour-apres-connexion-et-erreurs-du-lecteur.md) | Retour après connexion (?next=) et messages d'erreur du lecteur | 2026-12-04 | Acceptée |
+| [0042](0042-studio-tester-et-mode-debug.md) | Studio : « Tester » et mode debug, moteur côté auteur | 2026-12-04 | Acceptée |

@@ -71,11 +71,15 @@ export function ElementPanel({ selection }: { selection: Selection }) {
 // ----------------------------------------------------------------- Nœuds
 
 function NodePanel({ node }: { node: StoryNode }) {
-    const { graph, numbers, change } = usePanel()
+    const { graph, numbers, change, testFrom } = usePanel()
     const eyebrow = <>{NODE_TYPE_LABELS[node.type]}{node.type !== 'start' && ` · #${numbers[node.id]}`}</>
-    const footer = node.type === 'start'
+    const remove = node.type === 'start'
         ? <span className="text-xs text-muted">Le Début ne peut pas être supprimé.</span>
         : <Button variant="danger-ghost" size="sm" icon="trash-2" onClick={() => change(removeElements(graph, { nodeIds: [node.id] }), { select: [] })}>{DELETE_LABEL[node.type]}</Button>
+    // « Tester d'ici » (ADR 0042) : sur une page ou le Début, comme le lab
+    const footer = node.type === 'page' || node.type === 'start'
+        ? <>{remove}<Button variant="secondary" size="sm" icon="play" onClick={() => testFrom(node.id)}>Tester d&apos;ici</Button></>
+        : remove
 
     switch (node.type) {
         case 'start': {

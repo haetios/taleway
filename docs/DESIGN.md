@@ -199,8 +199,8 @@ conditions) s'éditera dans le panneau à l'étape suivante.
 - **`/studio/{slug}` — canevas** (pleine fenêtre, sans header ni footer du site) : histoire de l'utilisateur
   connecté uniquement ; inconnue, archivée ou d'un autre auteur → « Histoire introuvable » + lien « Mes histoires »
   (déconnecté : invitation à se connecter). Graphe stocké illisible (ancien `{}`) → ouvert comme une histoire neuve.
-- Barre supérieure : « Mes histoires », titre, état de sauvegarde, Annuler / Rétablir. « Tester » et « Publier »
-  arrivent avec le lecteur et les réglages de l'histoire.
+- Barre supérieure : « Mes histoires », titre, état de sauvegarde, « Tester » (ADR 0042, voir « Lecteur »), Annuler /
+  Rétablir. « Publier » arrive avec les réglages de l'histoire.
 - **Sauvegarde automatique** ~1 s après la dernière modification (déplacement compris) : « Enregistrement… » →
   « Enregistré » (puis « il y a N min ») ; échec → « Non enregistré » + « Réessayer ». Histoire publiée rendue non
   publiable (409) → « Non enregistré : une histoire publiée doit rester complète ». Quitter la page avec une
@@ -333,6 +333,24 @@ Spec d'origine (lab) :
 - Colonne de 660 px, texte `font-serif` `text-reading`, lettrine en option. **Titre de page** (H2, et sous-titre de la barre) seulement si l'auteur l'active pour cette page (« Afficher le titre au lecteur », désactivé par défaut — décision PO 2026-12-03) : sinon le titre n'est qu'un repère dans le studio. Pas de numéro de page.
 - **Choix** : boutons pleine largeur, touche numérique (1–9) à gauche, flèche au survol ; choix verrouillé = bordure en pointillés, opacité 55 %, condition affichée (« nécessite 2 huile »).
 - **Mode debug** (panneau de 320 px, sticky) : variables éditables, « Aller à la page », historique du parcours, Recommencer / Éditer.
+
+#### Test du studio et mode debug (construit, décisions PO 2026-12-04, ADR 0042)
+- **« Tester »** (barre du canevas, secondaire) et **« Tester d'ici »** (pied du panneau d'une page ou du Début) ouvrent
+  une fenêtre modale plein écran « Tester l'histoire » **par-dessus le canevas** (l'historique Annuler est gardé).
+  Brouillon compris. Le moteur tourne dans le navigateur de l'auteur, sur le graphe du canevas au moment du clic
+  (modifications non enregistrées comprises) ; rien n'est écrit en base, progression non gardée (début, ou le nœud
+  choisi avec les valeurs initiales).
+- Même rendu que le lecteur public (barre, page, fin, touches 1–9). Barre : « Retour au studio », titre, sous-titre,
+  badges, taille du texte, son, interrupteur « Debug » (activé à l'ouverture). Fin : « Recommencer », « Retour au
+  studio ». Lecture impossible : « Ce passage mène nulle part : vérifie les liens du Début et des aiguillages. » +
+  « Recommencer ».
+- Panneau « Mode debug » (320 px à gauche, masqué avec « Debug ») : « Mode debug · auteur », « Nœud courant »
+  (« Page · titre »), toutes les variables éditables (cachées marquées « (cachée) » ; oui-non = case) — la page se
+  recalcule sans changer de page —, « Aller à la page » (pages, fins, aiguillages) + « Y aller », « Parcours (N) »
+  cliquable (retour à une page, valeurs gardées), « Recommencer », « Éditer ». En debug, un choix masqué apparaît
+  désactivé, sans numéro, « Masqué au lecteur : condition ».
+- « Éditer » ou `Échap` ferme le test et sélectionne le nœud courant dans le canevas (panneau « Élément » ouvert).
+- Pas de debug dans `/read` (lecteur public).
 - **Compagnon** (décision PO 2026-12-03, construit en dernier) : panneau qui s'ouvre et affiche ce que l'auteur y a mis (variables, images comme une carte, sac…). Entièrement (ou presque) personnalisable par l'auteur : widgets, agencement, et le bouton d'ouverture du lecteur (libellé, icône).
 
 ### Footer
@@ -349,7 +367,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 - [x] Header flottant + Footer (`src/components/layout/`) + menu mobile — reste : notifications (pas d'API)
 - [ ] Carte d'histoire
 - [x] Studio : nœuds, liens, barre d'outils, canevas (`src/components/studio/canvas/`), panneau + rail (`src/components/studio/panel/`)
-- [x] Lecteur (`src/components/reader/`) — reste : panneau debug
+- [x] Lecteur (`src/components/reader/`) + test du studio et panneau debug (`src/components/studio/test/`)
 
 ## 7. Pages prioritaires (ordre du TODO)
 
@@ -358,7 +376,7 @@ Composants de base dans `src/components/ui/` (exports nommés), vitrine vivante 
 3. ~~Profil & paramètres~~ — fait (`/settings`, page auteur `/@pseudo`)
    - ~~Bibliothèque~~ — fait (`/library`) ; pages légales (`/legal`, `/privacy`, `/terms`)
 4. Studio (xyflow + panneau)
-5. ~~Lecteur de romans~~ — fait (`/read/{slug}`) ; reste le mode debug
+5. ~~Lecteur de romans + mode debug~~ — fait (`/read/{slug}` ; « Tester » du studio)
 
 ## 8. À trancher
 

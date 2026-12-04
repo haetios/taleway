@@ -1,12 +1,12 @@
 /**
  * Moteur de lecture (`@/story/engine`, ADR 0023 : le moteur tourne côté serveur) — fonctions pures :
- * `startReading`, `choicesFor`, `choose`, `resumeReading`. Spécification : demande du PO « lecteur de production
+ * `startReading`, `choicesFor`, `choose`, `resumeReading`, `jumpTo` (debug du studio). Spécification : demande du PO « lecteur de production
  * /read/[slug] » et docs/STORY-GRAPH.md (aiguillage = première sortie vraie par `order`, sinon la sortie « sinon »).
  * État de lecture = { nodeId, variables (valeurs par id), taken (ids des choix uniques déjà pris) }.
  */
 
 import { describe, expect, it } from "vitest"
-import { choicesFor, choose, resumeReading, startReading, type ReadingState } from "@/story/engine"
+import { choicesFor, choose, jumpTo, resumeReading, startReading, type ReadingState } from "@/story/engine"
 import type { StoryGraph } from "@/story/format"
 import {
   choiceEdge,
@@ -218,6 +218,62 @@ describe("choicesFor", () => {
     const withEnd = asGraph(graphOf([startNode(), endNode("e1")], [nextEdge("n1", "start", "e1")]))
     expect(choicesFor(withEnd, { nodeId: "e1", variables: {}, taken: [] })).toEqual([])
   })
+
+  describe("option { debug: true } (test du studio)", () => {
+    const debugSummary = (s: ReadingState) => choicesFor(graph, s, { debug: true }).map((view) => [view.edge.id, view.status, view.reason])
+
+    it("un choix masqué dont la condition est fausse apparaît (`hidden`, condition lisible), à sa place par `order` ; le reste est inchangé", () => {
+      expect(debugSummary(state())).toEqual([
+        ["c_a", "available", null],
+        ["c_b", "available", null],
+        ["c_hidden", "hidden", "courage ≥ 2"],
+        ["c_locked", "locked", "courage ≥ 2 et lanterne"],
+        ["c_or", "locked", "huile ≥ 2 ou clé"],
+        ["c_once", "available", null],
+      ])
+    })
+
+    it("la condition d'un choix masqué est décrite en entier (groupes ET, séparés par OU)", () => {
+      const hiddenOnly = asGraph(
+        graphOf(
+          [startNode(), pageNode("p1"), pageNode("p2")],
+          [
+            nextEdge("n1", "start", "p1"),
+            choiceEdge("c_h", "p1", "p2", {
+              conditions: [[{ var: "v_courage", op: ">=", value: 2 }, { var: "v_lanterne", op: "==", value: true }], [{ var: "v_cle", op: "==", value: true }]],
+              whenUnmet: "hidden",
+            }),
+          ],
+          [COURAGE, LANTERNE, CLE],
+        ),
+      )
+      const [view] = choicesFor(hiddenOnly, { nodeId: "p1", variables: { v_courage: 0, v_lanterne: false, v_cle: false }, taken: [] }, { debug: true })
+      expect(view).toMatchObject({ status: "hidden", reason: "courage ≥ 2 et lanterne ou clé" })
+    })
+
+    it("condition remplie : le choix redevient un choix disponible, sans raison", () => {
+      expect(debugSummary(state({ v_courage: 2 })).find(([id]) => id === "c_hidden")).toEqual(["c_hidden", "available", null])
+    })
+
+    it("choix unique déjà pris : absent aussi en debug", () => {
+      const ids = choicesFor(graph, state({}, ["c_once"]), { debug: true }).map((view) => view.edge.id)
+      expect(ids).not.toContain("c_once")
+      expect(ids).toContain("c_hidden")
+    })
+
+    it("sans l'option (ou avec `debug: false`) : `hidden` n'apparaît jamais", () => {
+      for (const views of [choicesFor(graph, state()), choicesFor(graph, state(), { debug: false })]) {
+        expect(views.map((view) => view.status)).not.toContain("hidden")
+        expect(views.map((view) => view.edge.id)).not.toContain("c_hidden")
+      }
+    })
+
+    it("`choose` refuse toujours un choix masqué, même celui que le debug affiche", () => {
+      const s = state()
+      expect(choicesFor(graph, s, { debug: true }).find((view) => view.edge.id === "c_hidden")?.status).toBe("hidden")
+      expect(choose(graph, s, "c_hidden")).toBeNull()
+    })
+  })
 })
 
 // ------------------------------------------------------------------------------------------------ choose
@@ -342,6 +398,71 @@ describe("choose", () => {
     const next = choose(graph, state, "c1")
     expect(next).toEqual({ nodeId: "p2", variables: { v_courage: 1 }, taken: ["c1"] })
     expect(state).toEqual({ nodeId: "p1", variables: { v_courage: 0 }, taken: [] })
+  })
+})
+
+// ------------------------------------------------------------------------------------------------ jumpTo
+
+describe("jumpTo — aller à un nœud (debug du studio)", () => {
+  /** Début → p1 ; aiguillage r1 (lanterne → lumiere, sinon → ombre) ; fin ; aiguillage sans issue ; boucle ; note. */
+  const graph = asGraph(
+    graphOf(
+      [
+        startNode(),
+        pageNode("p1"),
+        routerNode("r1"),
+        pageNode("lumiere"),
+        pageNode("ombre"),
+        endNode("e1"),
+        routerNode("r_mort"),
+        routerNode("loop_a"),
+        routerNode("loop_b"),
+        noteNode("note"),
+      ],
+      [
+        nextEdge("n1", "start", "p1"),
+        routeEdge("r_lumiere", "r1", "lumiere", { order: 0, conditions: [[{ var: "v_lanterne", op: "==", value: true }]] }),
+        routeEdge("r_ombre", "r1", "ombre", { order: 1, default: true }),
+        routeEdge("r_vers_p1", "r_mort", "p1", { conditions: [[{ var: "v_courage", op: ">=", value: 99 }]] }),
+        routeEdge("la", "loop_a", "loop_b", { default: true }),
+        routeEdge("lb", "loop_b", "loop_a", { default: true }),
+      ],
+      [COURAGE, LANTERNE],
+    ),
+  )
+  const state: ReadingState = { nodeId: "p1", variables: { v_courage: 3, v_lanterne: false }, taken: ["c_deja"] }
+
+  it("page : le nœud devient courant, variables et choix uniques déjà pris sont conservés", () => {
+    expect(jumpTo(graph, state, "lumiere")).toEqual({ nodeId: "lumiere", variables: { v_courage: 3, v_lanterne: false }, taken: ["c_deja"] })
+  })
+
+  it("fin : la lecture se place sur la fin", () => {
+    expect(jumpTo(graph, state, "e1")?.nodeId).toBe("e1")
+  })
+
+  it("aiguillage : traversé avec les variables ACTUELLES (la lanterne change la destination)", () => {
+    expect(jumpTo(graph, state, "r1")?.nodeId).toBe("ombre")
+    expect(jumpTo(graph, { ...state, variables: { ...state.variables, v_lanterne: true } }, "r1")?.nodeId).toBe("lumiere")
+  })
+
+  it("Début : traversé jusqu'à la première page, sans réinitialiser les variables", () => {
+    expect(jumpTo(graph, { ...state, nodeId: "e1" }, "start")).toEqual({ nodeId: "p1", variables: { v_courage: 3, v_lanterne: false }, taken: ["c_deja"] })
+  })
+
+  it.each([
+    ["nœud inconnu", "fantome"],
+    ["note", "note"],
+    ["aiguillage sans route valide ni « sinon »", "r_mort"],
+    ["boucle d'aiguillages sans page", "loop_a"],
+  ])("%s → null", (_label, nodeId) => {
+    expect(jumpTo(graph, state, nodeId)).toBeNull()
+  })
+
+  it("n'altère jamais l'état ni le graphe reçus", () => {
+    const frozenGraph = deepFreeze(structuredClone(graph))
+    const frozenState = deepFreeze(structuredClone(state))
+    expect(jumpTo(frozenGraph, frozenState, "r1")?.nodeId).toBe("ombre")
+    expect(frozenState).toEqual(state)
   })
 })
 

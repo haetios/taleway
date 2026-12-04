@@ -106,7 +106,7 @@ test.describe("Menu mobile < 768 px — déconnecté", () => {
         await expect(headerLink(page, "Explorer")).toHaveAttribute("aria-current", "page")
         await expect(headerLink(page, "Bibliothèque")).toHaveAttribute("href", "/library")
         await expect(headerLink(page, "Bibliothèque")).not.toHaveAttribute("aria-current", "page")
-        // On vérifie seulement la cible (la page Studio est couverte par coming-soon.spec.ts)
+        // On vérifie seulement la cible (la page Studio est couverte par studio.spec.ts)
         await expect(headerLink(page, "Studio")).toHaveAttribute("href", "/studio")
 
         await expect(signInLink(page)).toHaveAttribute("href", "/auth")
