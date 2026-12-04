@@ -139,6 +139,28 @@ test.describe("Studio — Mes histoires (/studio)", () => {
         expect(graph.edges).toEqual([])
     })
 
+    // Next 16 conserve l'état des pages déjà visitées : sans remise à zéro, la modale et son « Créer » en chargement reviennent.
+    test("« Précédent » depuis le canevas : liste à jour, modale fermée, « Nouvelle histoire » rouvre une modale vierge", async ({ page }) => {
+        await login(page)
+        const title = `Retour ${runId()}`
+        await page.goto("/studio")
+        const dialog = await openNewStoryDialog(page)
+        await dialog.getByLabel("Titre").fill(title)
+        await dialog.getByRole("button", { name: "Créer" }).click()
+        await expect(page).toHaveURL((url) => /^\/studio\/[^/]+$/.test(url.pathname))
+        await expect(nodeOf(page, "Début")).toBeVisible()
+
+        await page.goBack()
+
+        await expect(page).toHaveURL((url) => url.pathname === "/studio")
+        await expect(h1(page)).toBeVisible()
+        await expect(page.getByRole("dialog")).toHaveCount(0)
+        await expect(main(page).getByRole("link", { name: title })).toBeVisible()
+        const reopened = await openNewStoryDialog(page)
+        await expect(reopened.getByLabel("Titre")).toHaveValue("")
+        await expect(reopened.getByRole("button", { name: "Créer" })).toBeEnabled()
+    })
+
     test("titre déjà pris : message d'erreur sous le champ, la modale reste ouverte, pas de navigation", async ({ page }) => {
         await login(page)
         const title = `Doublon ${runId()}`

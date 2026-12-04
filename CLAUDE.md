@@ -145,6 +145,7 @@ Agent créé en cours de session (type pas encore chargé) → lancer un agent `
 33. **Faille double confirmation d'email** : GoTrue compte DEUX validations du MÊME code comme la double confirmation (verify(nouvelle) ×2 → adresse changée sans le code de l'adresse actuelle). Fix : `profiles.email_change_confirmed` + réservation atomique (`claimSide`, services/email-change.ts) → 409 si l'adresse est déjà confirmée ; remis à null à chaque nouvelle demande et à l'aboutissement.
 34. **`next build` → « Cannot read properties of null (reading 'useContext') » sur `/_global-error`** : `NODE_ENV=development` hérité (`tsx --env-file=.env` charge le `NODE_ENV` de `.env`). Fix : ne pas passer `--env-file` aux scripts qui lancent `next` ; Next charge `.env` lui-même.
 35. **`tsc` : « Cannot find module '…/[id]/page.js' » dans `.next/types/validator.ts` après suppression/renommage d'une route** : types de routes d'un ancien `next build`. Fix : `npx next typegen` (régénère les types), pas de modification du code.
+36. **Retour arrière (« Précédent ») sur une page quittée par `router.push` → modale encore ouverte, bouton en chargement, liste périmée** : Next 16 conserve l'état et le rendu des pages visitées (Activity). Fix : remettre l'état local à zéro (modale fermée) et `router.refresh()` AVANT `router.push(...)` (`NewStoryButton`).
 
 ## Entretien de ce fichier (rôle de l'agent)
 

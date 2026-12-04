@@ -40,6 +40,12 @@ export function NewStoryButton() {
         setError(null)
         const result = await api<{ slug: string }>('/story', { method: 'POST', body: { title: parsed.data } })
         if (result.ok && result.data) {
+            // Next 16 garde l'état et le rendu des pages visitées : au retour arrière, /studio doit montrer une
+            // modale fermée et une liste à jour (nouvelle histoire comprise)
+            setCreating(false)
+            setOpen(false)
+            setTitle('')
+            router.refresh()
             router.push(`/studio/${result.data.slug}`)
             return
         }
